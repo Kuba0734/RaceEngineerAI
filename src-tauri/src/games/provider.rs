@@ -407,7 +407,11 @@ pub struct TelemetryFrame {
 #[ts(export)]
 pub struct SessionInfo {
     pub game_id: String,
+    /// Internal track key (maps, database, reference laps).
     pub track: String,
+    /// Name to say and show ("Circuit de Spa-Francorchamps"); empty when the game has none.
+    #[serde(default)]
+    pub track_display: String,
     pub track_length_m: f32,
     pub session_type: SessionType,
     pub phase: SessionPhase,
@@ -454,6 +458,13 @@ pub struct SessionInfo {
     /// Length of this event's race (s), if the game tells.
     #[serde(default)]
     pub race_time_s: Option<f64>,
+}
+
+impl SessionInfo {
+    /// Track name for speech and the LLM, never the internal key ("spa 2024 up").
+    pub fn track_name(&self) -> String {
+        if self.track_display.is_empty() { self.track.replace('_', " ") } else { self.track_display.clone() }
+    }
 }
 
 /// Lower-rate state of one car (broadcasting API or equivalent).

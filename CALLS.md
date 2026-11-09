@@ -61,7 +61,7 @@ Die Settings-Seite zeigt den Katalog gruppiert nach den Abschnitten unten, mit S
 | call_id | Beispiel | Daten | Einstellbar |
 |---|---|---|---|
 | `race.time_left` | „Noch 10 Minuten, etwa 5 Runden“ | `sessionTimeLeft` + Rundenschnitt | Zeitpunkte (z. B. 30/10/5 min) |
-| `gap.ahead` / `gap.behind` | „Abstand nach vorne 1,4, du holst 2 Zehntel“ | positionsbasiertes Timing | Häufigkeit, nur bei Änderung > *Schwelle* |
+| `gap.ahead` / `gap.behind` | „Abstand nach vorne 1,4, du holst 2 Zehntel“ | positionsbasiertes Timing | Häufigkeit, nur bei Änderung > *Schwelle*; Standard nur im Rennen (im Training/Quali ohne Aussage) |
 | `gap.trend_rival` | „P3 holt auf, 4 Zehntel pro Runde“ / „P5 fällt zurück“ | abgeleitet | *Schwelle* Zehntel/Runde, Anzahl Autos vor/hinter |
 | `gap.catch_prediction` | „Bei 1:48,5 bist du in 6 Runden dran“ | abgeleitet | an/aus, Mindest-Restrunden |
 | `rival.sector_strength` | „Der hinter dir ist in Sektor 2 schneller, verteidige dort“ | Sektorzeiten Broadcasting | an/aus, *Schwelle* |

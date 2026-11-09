@@ -71,6 +71,7 @@ pub struct Memory {
     // flags
     pub penalty_lap: Option<i32>,
     pub fcy_active: bool,
+    pub debris_said: bool,
     // fuel & pit
     pub save_said: bool,
     pub start_fuel_said: bool,

@@ -360,6 +360,7 @@ impl TelemetryProvider for MockProvider {
             out.push(ProviderEvent::Session(Box::new(SessionInfo {
                 game_id: "mock".into(),
                 track: "Testring".into(),
+                track_display: String::new(),
                 track_length_m: self.track_len,
                 session_type: match self.scenario {
                     MockScenario::Race => SessionType::Race,

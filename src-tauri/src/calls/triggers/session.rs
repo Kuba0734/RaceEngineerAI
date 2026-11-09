@@ -149,7 +149,7 @@ pub fn tick(ctx: &mut Ctx, mem: &mut Memory) {
                 let de = ctx.fmt.lang == Language::De;
                 let minutes_part = minutes.map(|m| if de { format!(", {m} Minuten") } else { format!(", {m} minutes") }).unwrap_or_default();
                 let wp = if matches!(ss.greeting_scope, GreetingScope::WithWeather | GreetingScope::WithBriefing) { weather_part(ctx) } else { String::new() };
-                ctx.push(CallRequest::new("session.greeting").p("track", ctx.state.session.track.replace('_', " ")).p("session", session_name(ctx)).p("minutes_part", minutes_part).p("weather_part", wp));
+                ctx.push(CallRequest::new("session.greeting").p("track", ctx.state.session.track_name()).p("session", session_name(ctx)).p("minutes_part", minutes_part).p("weather_part", wp));
                 if ss.greeting_scope == GreetingScope::WithBriefing && ctx.kind == SessionKind::Race {
                     mem.briefing_done = true;
                     briefing(ctx);

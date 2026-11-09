@@ -107,6 +107,10 @@ pub struct RaceState {
     was_in_box: bool,
     // Internal edge detection.
     last_completed_laps: i32,
+    /// Highest lap count seen: after a reset the game may count a lap down and up again.
+    max_completed_laps: i32,
+    /// Time and spline of the last live frame, to tell a tow or reset from driving.
+    last_live: Option<(f64, f32)>,
     last_sector_index: i32,
     sector_times: [Option<i32>; 3],
     lap_was_valid: bool,
@@ -189,6 +193,8 @@ impl RaceState {
             stopped_kmh: 30.0,
             was_in_box: false,
             last_completed_laps: -1,
+            max_completed_laps: -1,
+            last_live: None,
             last_sector_index: -1,
             sector_times: [None; 3],
             lap_was_valid: true,
@@ -307,7 +313,8 @@ impl RaceState {
             }
             let r = self.rivals.entry(c.id).or_default();
             let in_pits = c.location.in_pits();
-            if in_pits && !r.in_pits && !c.is_player {
+            let drove_in = matches!(r.last_location, CarLocation::Track | CarLocation::PitEntry);
+            if in_pits && !r.in_pits && !c.is_player && drove_in {
                 r.pit_stops += 1;
                 r.last_pit_lap = Some(c.laps);
                 events.push(RaceEvent::RivalPitEntry { car_id: c.id });
@@ -471,12 +478,26 @@ impl RaceState {
             self.pressure_acc.2 += 1;
         }
 
+        // A jump in place (tow, reset to the pits) is no driving: no pit stop, no clean lap.
+        let teleported = self.last_live.is_some_and(|(t0, s0)| {
+            let d = (f.spline - s0).abs();
+            t - t0 > 1.0 || d.min(1.0 - d) > 0.02
+        });
+        self.last_live = Some((t, f.spline));
+        if teleported {
+            self.lap_dirty = true;
+        }
+
         // Pit lane edges.
         let in_pit_lane = f.in_pit_lane || f.in_pit_box;
         if in_pit_lane && !self.was_in_pit_lane {
             self.lap_in = true;
-            self.pit_entry_t = Some(t);
-            events.push(RaceEvent::PitEntry);
+            if teleported {
+                self.pit_entry_t = None;
+            } else {
+                self.pit_entry_t = Some(t);
+                events.push(RaceEvent::PitEntry);
+            }
             if std::mem::take(&mut self.finish_pending) && !self.finished {
                 self.finished = true;
                 events.push(RaceEvent::Finished);
@@ -569,9 +590,10 @@ impl RaceState {
         }
 
         // Lap completion.
-        if self.last_completed_laps >= 0 && f.completed_laps > self.last_completed_laps {
+        if self.last_completed_laps >= 0 && f.completed_laps > self.last_completed_laps && f.completed_laps > self.max_completed_laps {
             self.complete_lap(&f, settings, events);
         }
+        self.max_completed_laps = self.max_completed_laps.max(f.completed_laps);
         if self.last_completed_laps < 0 {
             self.stint_start_lap = f.completed_laps;
             self.stint_start_t = t;
@@ -612,7 +634,7 @@ impl RaceState {
             }
         }
         let valid = self.lap_was_valid && lap_ms > 0;
-        let clean = !self.lap_out && !self.lap_in && !self.lap_dirty;
+        let clean = !self.lap_out && !self.lap_in && !self.lap_dirty && lap_ms > 0;
         let window = settings.strategy.clean_laps_window as usize;
         self.fuel.on_lap_completed(f.fuel_l, lap_ms, clean, window);
         let n = self.pressure_acc.2.max(1) as f32;
@@ -795,6 +817,64 @@ impl RaceState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn drive(s: &mut RaceState, f: &mut TelemetryFrame, from_ms: u64, frames: u64, ev: &mut Vec<RaceEvent>) {
+        let settings = Settings::default();
+        for k in 0..frames {
+            f.t_ms = from_ms + k * 16;
+            f.spline += 0.0005;
+            s.on_frame(f.clone(), &settings, &mut Vec::new(), ev);
+        }
+    }
+
+    #[test]
+    fn tow_or_reset_is_no_pit_stop_and_laps_count_once() {
+        let mut s = RaceState::new();
+        s.session.session_type = SessionType::Race;
+        let mut ev = Vec::new();
+        let mut f = TelemetryFrame { status: SimStatus::Live, fuel_l: 40.0, speed_kmh: 150.0, spline: 0.5, completed_laps: 3, ..Default::default() };
+        drive(&mut s, &mut f, 0, 10, &mut ev);
+        // Towed: the next live frame comes 30 s later in the pit box, and the game counts a lap down.
+        f.spline = 0.95;
+        f.in_pit_box = true;
+        f.speed_kmh = 0.0;
+        f.completed_laps = 2;
+        drive(&mut s, &mut f, 30_000, 5, &mut ev);
+        assert!(!ev.iter().any(|e| matches!(e, RaceEvent::PitEntry)), "a tow is no pit stop");
+        f.completed_laps = 3;
+        drive(&mut s, &mut f, 31_000, 5, &mut ev);
+        assert!(!ev.iter().any(|e| matches!(e, RaceEvent::LapCompleted(_))), "lap 3 was already counted");
+        f.completed_laps = 4;
+        drive(&mut s, &mut f, 32_000, 2, &mut ev);
+        assert_eq!(ev.iter().filter(|e| matches!(e, RaceEvent::LapCompleted(_))).count(), 1);
+    }
+
+    #[test]
+    fn driving_into_the_pits_is_a_pit_stop() {
+        let mut s = RaceState::new();
+        s.session.session_type = SessionType::Race;
+        let mut ev = Vec::new();
+        let mut f = TelemetryFrame { status: SimStatus::Live, fuel_l: 40.0, speed_kmh: 80.0, spline: 0.9, completed_laps: 3, ..Default::default() };
+        drive(&mut s, &mut f, 0, 10, &mut ev);
+        f.in_pit_lane = true;
+        drive(&mut s, &mut f, 160, 5, &mut ev);
+        assert!(ev.iter().any(|e| matches!(e, RaceEvent::PitEntry)));
+    }
+
+    #[test]
+    fn rival_towed_into_the_pits_is_no_stop() {
+        let mut s = RaceState::new();
+        let mut ev = Vec::new();
+        let at = |loc| vec![CarState { id: 7, laps: 5, spline: 0.3, location: loc, ..Default::default() }];
+        s.on_cars(at(CarLocation::Track), &mut ev);
+        s.on_cars(at(CarLocation::Unknown), &mut ev);
+        s.on_cars(at(CarLocation::PitLane), &mut ev);
+        assert!(!ev.iter().any(|e| matches!(e, RaceEvent::RivalPitEntry { .. })));
+        assert_eq!(s.rivals[&7].pit_stops, 0);
+        s.on_cars(at(CarLocation::Track), &mut ev);
+        s.on_cars(at(CarLocation::PitEntry), &mut ev);
+        assert!(ev.iter().any(|e| matches!(e, RaceEvent::RivalPitEntry { car_id: 7 })));
+    }
 
     fn car(id: i32, position: i32, laps: i32, spline: f32, is_player: bool) -> CarState {
         CarState { id, position, laps, spline, is_player, location: CarLocation::Track, ..Default::default() }

@@ -4,6 +4,10 @@
 use std::collections::{BTreeMap, VecDeque};
 
 pub const MINI_SECTORS: usize = 100;
+/// Gap change between two laps above which the history no longer describes pace.
+const MAX_GAP_JUMP_S: f64 = 5.0;
+/// Trends beyond this are measurement errors (lapped cars, resets), not pace.
+const MAX_TREND_S_PER_LAP: f64 = 3.0;
 
 #[derive(Debug, Clone)]
 struct CarTiming {
@@ -102,6 +106,10 @@ impl GapTracker {
         for id in ids {
             if let Some(g) = self.gap(me, id) {
                 let h = self.history.entry(id).or_default();
+                // A jump between two laps is a pit stop, reset or tow, not pace: start over.
+                if h.back().is_some_and(|last| (g - last).abs() > MAX_GAP_JUMP_S) {
+                    h.clear();
+                }
                 h.push_back(g);
                 while h.len() > window.max(2) {
                     h.pop_front();
@@ -126,7 +134,8 @@ impl GapTracker {
             num += dx * (y - mean_y);
             den += dx * dx;
         }
-        (den > 0.0).then(|| num / den)
+        // Nobody gains or loses this much per lap on pace alone.
+        (den > 0.0).then(|| num / den).filter(|t| t.abs() <= MAX_TREND_S_PER_LAP)
     }
 }
 
@@ -171,6 +180,16 @@ mod tests {
         assert!((g - 2.0).abs() < 0.15, "gap {g}");
         let g = gt.gap(2, 1).unwrap();
         assert!((g + 2.0).abs() < 0.15, "gap {g}");
+    }
+
+    #[test]
+    fn no_trend_across_a_pit_stop_or_reset() {
+        let mut gt = GapTracker::default();
+        gt.history.insert(2, [1.0, 1.2, 1.4].into_iter().collect());
+        assert!(gt.trend(2).is_some());
+        // 25 s jump after a stop: the old samples are dropped.
+        gt.history.insert(3, [1.0, 1.1, 30.0, 58.1].into_iter().collect());
+        assert_eq!(gt.trend(3), None, "58 tenths a lap is no pace");
     }
 
     #[test]

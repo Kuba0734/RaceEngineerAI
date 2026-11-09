@@ -586,6 +586,7 @@ impl IRacingProvider {
         SessionInfo {
             game_id: "iracing".into(),
             track: d.track_name.clone(),
+            track_display: d.track_display_name.clone(),
             track_length_m: d.track_length_m,
             session_type: def.map(|s| s.kind).unwrap_or_default(),
             phase: phase(self.i("SessionState")),

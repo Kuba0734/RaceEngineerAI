@@ -443,8 +443,6 @@
    },
    "voice": "engineer",
    "sessions": [
-    "practice",
-    "qualifying",
     "race"
    ],
    "enabled": true,
@@ -471,8 +469,6 @@
    },
    "voice": "engineer",
    "sessions": [
-    "practice",
-    "qualifying",
     "race"
    ],
    "enabled": true,

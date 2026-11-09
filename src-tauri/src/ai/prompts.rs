@@ -68,7 +68,7 @@ pub fn snapshot(state: &RaceState, crew: &CrewState) -> String {
     };
     let v = json!({
         "live": true,
-        "track": state.session.track,
+        "track": state.session.track_name(),
         "session": state.session.session_type,
         "phase": state.session.phase,
         "time_left_min": (f.session_time_left_ms / 6000.0).round() / 10.0,
@@ -111,7 +111,7 @@ pub fn stt_prompt(s: &Settings, state: &RaceState) -> String {
     };
     let mut parts = vec![base.to_string()];
     if !state.session.track.is_empty() {
-        parts.push(state.session.track.replace('_', " "));
+        parts.push(state.session.track_name());
     }
     let mut brands: Vec<&str> = state.cars.iter().map(|c| c.car_brand.as_str()).filter(|b| !b.is_empty()).collect();
     brands.sort();

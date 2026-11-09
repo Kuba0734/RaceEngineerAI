@@ -278,6 +278,7 @@ impl AccProvider {
         SessionInfo {
             game_id: "acc".into(),
             track: shm::wstr(&s.track),
+            track_display: String::new(),
             track_length_m: track.map(|t| t.track_meters as f32).unwrap_or(0.0),
             session_type: shm_session_type(g.session),
             phase: rt.map(|r| broadcast_phase(r.phase)).unwrap_or_default(),

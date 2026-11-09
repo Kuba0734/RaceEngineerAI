@@ -5,7 +5,15 @@ import type { SessionType } from "./SessionType";
 /**
  * Data that changes rarely. Sent when it changes.
  */
-export type SessionInfo = { game_id: string, track: string, track_length_m: number, session_type: SessionType, phase: SessionPhase, car_model: string, car_class: string, max_fuel_l: number, max_rpm: number, sector_count: number, pit_window_start_ms: number, pit_window_end_ms: number, player_name: string, num_cars: number, online: boolean, session_index: number, session_end_ms: number, dry_tyres: string, wet_tyres: string, 
+export type SessionInfo = { game_id: string, 
+/**
+ * Internal track key (maps, database, reference laps).
+ */
+track: string, 
+/**
+ * Name to say and show ("Circuit de Spa-Francorchamps"); empty when the game has none.
+ */
+track_display: string, track_length_m: number, session_type: SessionType, phase: SessionPhase, car_model: string, car_class: string, max_fuel_l: number, max_rpm: number, sector_count: number, pit_window_start_ms: number, pit_window_end_ms: number, player_name: string, num_cars: number, online: boolean, session_index: number, session_end_ms: number, dry_tyres: string, wet_tyres: string, 
 /**
  * Incident points that lead to a penalty or disqualification (None = unlimited/unknown).
  */
