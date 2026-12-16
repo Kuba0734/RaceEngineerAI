@@ -20,7 +20,11 @@ Jede Meldungsart (`call_id`) hat in den Settings:
 
 Dazu gibt es **Presets**: „Nur Spotter“, „Minimal“, „Standard“, „Voller Renningenieur“, „Endurance“, „Qualifying“. Eigene Presets speicherbar, pro Spiel ein Standard-Preset wählbar.
 
-Die Settings-Seite zeigt den Katalog gruppiert nach den Abschnitten unten, mit Suche und „Alle in Gruppe an/aus“.
+**Coaching-Module** (einfache Einstellung): acht Schalter schalten ganze Bereiche ab – Sicherheit & Warnungen, Sprit, Reifen/Bremsen/Wetter, Fahren & Kurven, Abstände & Duelle, Boxenstrategie, Training & Qualifying, Session & Auswertung. Die Zuordnung steht als `module` in `catalog.json`; Spotter, Funkcheck und Sprachbefehle gehören zu keinem Modul und laufen immer.
+
+Die Settings-Seite zeigt zuerst Preset und Module; die einzelnen Meldungen sind unter „Einzelne Meldungen“ eingeklappt (im Expertenmodus offen), gruppiert nach den Abschnitten unten, mit Suche und „Alle in Gruppe an/aus“.
+
+**Abwechslung:** Claude (lokale Claude-Code-CLI) schreibt im Hintergrund zusätzliche Formulierungen für alle Meldungen des Renningenieurs (`%APPDATA%\RaceEngineerAI\variants_<sprache>.json`, alle 14 Tage oder bei geänderter Persönlichkeit neu, nur wenn nicht gefahren wird). Sie werden geprüft (gleiche Platzhalter, keine Sonderzeichen, Länge) und mit den Vorlagen gemischt – Ansagen bleiben sofort und offline. Spotter-Meldungen werden nie variiert.
 
 ---
 
@@ -30,6 +34,7 @@ Die Settings-Seite zeigt den Katalog gruppiert nach den Abschnitten unten, mit S
 | `session.radio_check` | „Radio Check, Kuba. Hier ist Max, hörst du mich?“ | Session-Beginn (Spiel erkannt + Session live) | an/aus, wann (jede Session / nur erste des Tages / nur Rennen), Antwort abwarten (Fahrer sagt „Laut und klar“ → „Copy, viel Erfolg“) |
 | `session.greeting` | „Willkommen in Spa. Training, 60 Minuten, trocken, 24 Grad Strecke.“ | Session-Info + Wetter | an/aus, Umfang (kurz / mit Wetter / mit Briefing) |
 | `session.spotter_intro` | „Spotter ist da, ich pass auf die Seiten auf.“ | Session-Beginn | an/aus |
+| `session.recap` | „Dritte Session an diesem Wochenende, deine Bestzeit hier ist 1:47,9.“ | gespeicherte Sessions (SQLite) | an/aus |
 
 **Funkstille beim Rennstart:** Der Ingenieur spricht bis kurz vor dem Start (einstellbar: Anteil der Formationsrunde) und schweigt dann bis nach der ersten Rennrunde (einstellbar). Der Spotter, kritische Meldungen und Antworten auf Fragen des Fahrers bleiben aktiv.
 
@@ -67,6 +72,10 @@ Die Settings-Seite zeigt den Katalog gruppiert nach den Abschnitten unten, mit S
 | `rival.sector_strength` | „Der hinter dir ist in Sektor 2 schneller, verteidige dort“ | Sektorzeiten Broadcasting | an/aus, *Schwelle* |
 | `rival.attack_hint` | „In Sektor 3 bist du schneller, greif in der Schikane an“ | Sektorzeiten | an/aus |
 | `rival.info` | Reifenalter, letzter Stopp, offene Strafe des Gegners | Broadcasting + abgeleitet | welche Infos |
+| `race.pace` | „Du bist 3 Zehntel schneller als die Autos um dich“ | Rundenzeiten der Nachbarn | jede N-te Runde, *Schwelle* Zehntel, Anzahl Autos |
+| `race.overtake` | „Gut gemacht, P5!“ / „P6 verloren“ | Position (stabil für *Schwelle* s, nicht durch Boxenstopps) | an/aus |
+| `race.halfway` | „Halbzeit, noch 12 Runden“ | Renndistanz | an/aus |
+| `traffic.lapped_ahead` | „Überrundetes Auto vorne, 2 Sekunden“ | Relative (Fähigkeit `hasRelative`) | *Schwelle* Sekunden |
 
 ## 4. Sprit & Boxenstopp
 | call_id | Beispiel | Daten | Einstellbar |
@@ -128,12 +137,20 @@ Die Settings-Seite zeigt den Katalog gruppiert nach den Abschnitten unten, mit S
 | `quali.traffic_gap` | „Verkehr vorne, lass dir 8 Sekunden Platz“ | abgeleitet | Wunschabstand |
 | `quali.push_now` | „Lücke frei, Reifen auf Temperatur, jetzt pushen“ | Abstände + Reifentemp | – |
 | `quali.time_for_lap` | „Noch 4 Minuten, reicht für genau eine Runde“ | Restzeit + Rundenzeit | – |
+| `quali.release` | „Jetzt rausfahren, Zeit für Out-Lap und eine Runde“ / „Warte noch, die Strecke wird schneller“ / „Regen kommt, jetzt raus“ | Restzeit, Rundenzeit, Grip, Regenprognose | *Schwelle* Reserve s, Anzahl Runden |
+| `quali.summary` | „P4, 3 Zehntel auf Pole, am meisten in Sektor 2“ | Rangliste + Sektoren | an/aus |
+| `practice.run_debrief` | Lauf-Auswertung in der Box: Schnitt, Bestzeit, schwächster Sektor, Kurve, Fahrverhalten | abgeleitet | *Schwelle* Mindest-Runden |
+| `lap.time` | „1:48,2, zwei Zehntel langsamer“ | Rundenzeit | an/aus (Standard Training) |
+| `lap.sector_delta` | „Sektor 2 drei Zehntel verloren“ | Sektorzeiten vs. Bestzeit | jede N-te Runde, *Schwelle* s |
+| `crew.encourage` | „Gute Steigerung, weiter so“ | Rundenzeit-Trend | Cooldown, *Schwelle* s |
 
 ## 9. Vor & nach dem Rennen
 | call_id | Beispiel | Daten | Einstellbar |
 |---|---|---|---|
 | `prerace.briefing` | Startsprit, Wetter für Renndauer, Druck-Empfehlung | abgeleitet | Umfang |
 | `prerace.formation` | „Formationsrunde, Reifen anwärmen“ | Session-Phase | – |
+| `stint.briefing` | „Neuer Stint auf Slicks, Plan bis ins Ziel, Sprit reicht“ | Boxenausfahrt + Strategie | an/aus |
+| `stint.end` | „Box, box, diese Runde“ / „Nächste Runde an die Box“ | Sprit reicht nicht bis ins Ziel | an/aus |
 | `stint.summary` | „Stint-Schnitt 1:48,6, Verbrauch 2,9, Reifenabbau gering“ | abgeleitet | an/aus |
 | `race.summary` | „P4, 3 Plätze gewonnen, beste Runde 1:47,9, meiste Zeit in Kurve 11“ | abgeleitet | an/aus; zusätzlich als Seite „Rennbericht“ in der App |
 
@@ -160,7 +177,7 @@ Die folgenden Beispiele sind nur **Testfälle und Ideen**, keine Grenze. Jedes T
 
 Fehlen Daten, sagt der Ingenieur das ehrlich; ist die Frage unklar, fragt er kurz nach.
 
-**Einstellbar:** schneller Weg an/aus + Sicherheits-Schwelle, „Immer KI benutzen“, Antwortlänge, Anzahl gemerkter Funksprüche, „Moment …“-Füller, Themenbereich (nur Rennen & Auto / auch allgemeine Fragen), eigene Vokabeln für die Spracherkennung (z. B. Spitznamen von Gegnern), Groq-Modell.
+**Einstellbar:** schneller Weg an/aus + Sicherheits-Schwelle, „Immer KI benutzen“, Antwortlänge, Anzahl gemerkter Funksprüche, „Moment …“-Füller, Themenbereich (nur Rennen & Auto / auch allgemeine Fragen), eigene Vokabeln für die Spracherkennung (z. B. Spitznamen von Gegnern), Claude-Modell (Haiku/Sonnet/Opus).
 
 ## Sprachbefehle (Fahrer steuert die Crew)
 

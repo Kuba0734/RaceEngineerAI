@@ -11,8 +11,20 @@ import type { EffectiveCall } from "@/lib/bindings/EffectiveCall";
 import type { Frequency } from "@/lib/bindings/Frequency";
 import type { Priority } from "@/lib/bindings/Priority";
 import type { SessionKind } from "@/lib/bindings/SessionKind";
-import { Badge, Button, Card, Field, NumberInput, Segmented, Select, Slider, TextInput, Toggle, cx } from "@/components/ui";
+import { Badge, Button, Card, Field, Icon, NumberInput, Segmented, Select, Slider, TextInput, Toggle, cx } from "@/components/ui";
 import { useSettings } from "./basic";
+
+/** Coaching modules: one switch silences all calls of an area (catalog `module`). */
+const MODULES: { id: string; icon: string }[] = [
+  { id: "safety", icon: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z" },
+  { id: "fuel", icon: "M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h14M15 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M8 7h4" },
+  { id: "tyres", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-5a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" },
+  { id: "driving", icon: "M4 18c3 0 4-3 6-6s4-6 10-6M4 6h4m8 12h4" },
+  { id: "gaps", icon: "M3 12h6m6 0h6M9 8l-4 4 4 4m6-8l4 4-4 4" },
+  { id: "pit", icon: "M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-4-4 8-8zM3 21l5-5" },
+  { id: "practice_quali", icon: "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm0-8V9m-2-6h4" },
+  { id: "session", icon: "M5 4h14v16H5zM9 8h6m-6 4h6m-6 4h3" },
+];
 
 const GROUP_ORDER = ["session", "spotter", "flags", "race", "fuel_pit", "car", "weather", "performance", "quali", "prepost", "commands"];
 const PRIORITIES: Priority[] = ["critical", "answer", "high", "normal", "info"];
@@ -119,6 +131,8 @@ export function CallsSection() {
   // Calls the selected game cannot deliver are not shown at all.
   const caps = useGameCaps();
   const expert = useExpert();
+  const [single, setSingle] = useState(false);
+  const showSingle = expert || single;
   const [q, setQ] = useState("");
   const [presetName, setPresetName] = useState("");
   const groups = useMemo(() => {
@@ -160,9 +174,31 @@ export function CallsSection() {
           <Button variant="ghost" onClick={() => up((x) => ({ ...x, calls: { ...x.calls, overrides: {} } }))}>{t("calls.resetAll")}</Button>
         </div>
       </Card>
-      {!expert && <p className="text-sm text-dim">{t("calls.simpleHint")}</p>}
-      {expert && <TextInput value={q} onChange={setQ} placeholder={t("calls.search")} className="w-full" />}
-      {expert && groups.map(([group, defs]) => (
+      <Card title={t("calls.modules")} subtitle={t("calls.modulesHint")}>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {MODULES.map((m) => (
+            <div key={m.id} className="flex items-center gap-3">
+              <Icon d={m.icon} size={16} className="shrink-0 text-dim" />
+              <div className="min-w-0 flex-1">
+                <Toggle
+                  checked={s.calls.modules[m.id] !== false}
+                  onChange={(v) => up((x) => ({ ...x, calls: { ...x.calls, modules: { ...x.calls.modules, [m.id]: v } } }))}
+                  label={t(`module.${m.id}`)}
+                  hint={t(`moduleHint.${m.id}`)}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+      {!expert && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-dim">{t("calls.simpleHint")}</p>
+          <Button small variant="ghost" onClick={() => setSingle((v) => !v)}>{single ? t("calls.hideSingle") : t("calls.showSingle")}</Button>
+        </div>
+      )}
+      {showSingle && <TextInput value={q} onChange={setQ} placeholder={t("calls.search")} className="w-full" />}
+      {showSingle && groups.map(([group, defs]) => (
         <Card
           key={group}
           title={t(`group.${group}`)}

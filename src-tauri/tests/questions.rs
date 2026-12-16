@@ -1,6 +1,6 @@
 //! Rephrasing test set (`tests/questions/*.json`).
 //! Offline: the fast path must never pick a wrong intent above its threshold ("in doubt → AI").
-//! Live (ignored, needs GROQ_API_KEY): the LLM must choose one of the expected tools.
+//! Live (ignored, needs a logged-in Claude CLI): Claude must choose one of the expected tools.
 
 use race_engineer_ai_lib::storage::settings::{Language, Settings};
 use race_engineer_ai_lib::voice::fastpath;
@@ -59,47 +59,23 @@ fn fast_path_never_misroutes() {
 }
 
 #[tokio::test]
-#[ignore]
+#[ignore = "needs a logged-in Claude CLI; run with --ignored"]
 async fn llm_chooses_expected_tools() {
-    use race_engineer_ai_lib::ai::{groq::Groq, prompts, tools};
-    use race_engineer_ai_lib::calls::commands::CrewState;
-    use race_engineer_ai_lib::games::mock::{MockProvider, MockScenario};
-    use race_engineer_ai_lib::games::provider::{ProviderEvent, TelemetryProvider};
-    use race_engineer_ai_lib::race::state::RaceState;
-    let Ok(key) = std::env::var("GROQ_API_KEY") else { return };
-    // Race state from 10 simulated minutes of the mock race.
+    use race_engineer_ai_lib::ai::{claude, mcp, prompts};
+    let Some(exe) = claude::find_exe("") else { return };
     let settings = Settings::default();
-    let mut st = RaceState::new();
-    let mut m = MockProvider::manual(MockScenario::Race);
-    m.connect().unwrap();
-    let (mut sp, mut ev, mut out) = (Vec::new(), Vec::new(), Vec::new());
-    for _ in 0..6000 {
-        m.step(0.1);
-        m.poll(&mut out).unwrap();
-        for e in out.drain(..) {
-            match e {
-                ProviderEvent::Frame(f) => st.on_frame(*f, &settings, &mut sp, &mut ev),
-                ProviderEvent::Session(s) => st.on_session(*s, &mut ev),
-                ProviderEvent::Cars(c) => st.on_cars(c, &mut ev),
-                _ => {}
-            }
-        }
-    }
-    let groq = Groq::new();
+    // The real answers use the tools over MCP; here Claude only names the tools it would call.
+    let system = format!(
+        "{}\nAvailable race tools (JSON): {}\nFor this test do not answer the driver: reply only with a JSON array of the tool names you would call first, e.g. [\"get_gaps\"]. Reply [] if no tool is needed.",
+        prompts::system_prompt(&settings),
+        mcp::tool_list()
+    );
     let mut misses = Vec::new();
     for q in load("de").into_iter().filter(|q| !q.tools.is_empty()) {
-        let body = serde_json::json!({
-            "model": settings.groq.llm_model,
-            "messages": [ { "role": "system", "content": prompts::system_prompt(&settings, &st, &CrewState::new()) }, { "role": "user", "content": q.text } ],
-            "tools": tools::openai_tools(), "tool_choice": "auto", "temperature": 0.0, "max_completion_tokens": 200,
-        });
-        let turn = groq.chat_stream(&key, body, &mut |_| {}).await.expect("groq");
-        let names: Vec<String> = turn.tool_calls.iter().map(|c| c.name.clone()).collect();
-        if !names.iter().any(|n| q.tools.contains(n)) {
-            misses.push(format!("'{}' → {names:?} (expected one of {:?})", q.text, q.tools));
+        let answer = claude::once(&exe, &std::env::temp_dir(), "haiku", "low", &system, &format!("Driver: {}", q.text), std::time::Duration::from_secs(90)).await.expect("claude");
+        if !q.tools.iter().any(|t| answer.contains(t.as_str())) {
+            misses.push(format!("'{}' → {answer} (expected one of {:?})", q.text, q.tools));
         }
-        // Stay inside the free tier request rate.
-        tokio::time::sleep(std::time::Duration::from_millis(2500)).await;
     }
     assert!(misses.len() <= 3, "tool choice misses:\n{}", misses.join("\n"));
 }

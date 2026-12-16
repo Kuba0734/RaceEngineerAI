@@ -2,6 +2,7 @@
 //! `tick` runs at ~5 Hz, `on_event` for every RaceEvent.
 
 mod car;
+mod coach;
 mod flags;
 mod fuel;
 mod performance;
@@ -119,6 +120,21 @@ pub struct Memory {
     pub quali_out_lap: bool,
     pub quali_last_spline: f32,
     pub traffic_said_lap: Option<i32>,
+    // coaching
+    /// Position announced last for overtakes, and a new one waiting to hold (position, since).
+    pub ov_pos: i32,
+    pub ov_cand: Option<(i32, f64)>,
+    pub halfway_said: bool,
+    pub stint_end_said: Option<(i32, &'static str)>,
+    pub push_ok_said: bool,
+    pub recap_done: bool,
+    /// Index into the lap list where the current run started (practice/qualifying).
+    pub run_laps_start: usize,
+    /// Handling problem measured during the run ("understeer_entry" / "oversteer_exit").
+    pub handling_verdict: Option<&'static str>,
+    /// Qualifying release said: go, hold, rain.
+    pub release_said: [bool; 3],
+    pub quali_summary_done: bool,
     // race start silence
     pub start_hush: crate::calls::start_hush::StartHush,
 }
@@ -141,6 +157,7 @@ pub fn on_event(ctx: &mut Ctx, mem: &mut Memory, ev: &RaceEvent) {
     car::on_event(ctx, mem, ev);
     performance::on_event(ctx, mem, ev);
     quali::on_event(ctx, mem, ev);
+    coach::on_event(ctx, mem, ev);
 }
 
 pub fn tick(ctx: &mut Ctx, mem: &mut Memory) {
@@ -164,6 +181,7 @@ pub fn tick(ctx: &mut Ctx, mem: &mut Memory) {
     weather::tick(ctx, mem);
     performance::tick(ctx, mem);
     quali::tick(ctx, mem);
+    coach::tick(ctx, mem);
 }
 
 /// Called on every frame for cheap continuous detectors (lock-ups, handling).
@@ -392,5 +410,94 @@ mod tests {
         let exit = RaceEvent::PitExit { loss_s: None };
         assert_eq!(calls(&s, &mut mem, |c, m| car::on_event(c, m, &exit)), vec!["tyre.after_stop"]);
         assert!(calls(&s, &mut mem, |c, m| car::on_event(c, m, &exit)).is_empty(), "same stop only once");
+    }
+
+    fn lap(n: i32, ms: i32) -> crate::race::state::LapRecord {
+        crate::race::state::LapRecord { lap: n, time_ms: ms, sectors: [Some(ms / 3); 3], valid: true, fuel_used_l: None, position: 1, clean: true, in_lap: false, out_lap: false, avg_pressure: [0.0; 4], avg_core_temp: [0.0; 4] }
+    }
+
+    #[test]
+    fn overtake_on_track_but_not_through_pit_stops() {
+        let mut s = loaded_race();
+        s.session.phase = SessionPhase::Session;
+        s.frame.completed_laps = 3;
+        let car = |id: i32, pos: i32, me: bool| CarState { id, position: pos, class_position: pos, is_player: me, location: crate::games::provider::CarLocation::Track, ..Default::default() };
+        s.cars = vec![car(0, 4, true), car(1, 3, false), car(2, 5, false)];
+        let mut mem = Memory::new();
+        let at = |s: &mut RaceState, mem: &mut Memory, t: u64| {
+            s.frame.t_ms = t * 1000;
+            calls(s, mem, coach::tick).into_iter().filter(|c| c.starts_with("race.overtake")).collect::<Vec<_>>()
+        };
+        assert!(at(&mut s, &mut mem, 0).is_empty());
+        // Passed car 1: held for 3 s before it counts.
+        s.cars = vec![car(0, 3, true), car(1, 4, false), car(2, 5, false)];
+        assert!(at(&mut s, &mut mem, 1).is_empty());
+        assert!(at(&mut s, &mut mem, 2).is_empty());
+        assert_eq!(at(&mut s, &mut mem, 5), vec!["race.overtake:gained"]);
+        // Car 1 (ahead again meanwhile) goes into the pits and drops behind me: silent.
+        let mut pitted = car(1, 3, false);
+        pitted.location = crate::games::provider::CarLocation::PitLane;
+        s.cars = vec![car(0, 2, true), pitted, car(2, 5, false)];
+        s.cars[1].position = 3;
+        s.cars[1].class_position = 3;
+        assert!(at(&mut s, &mut mem, 6).is_empty());
+        assert!(at(&mut s, &mut mem, 10).is_empty());
+        assert_eq!(mem.ov_pos, 2);
+    }
+
+    #[test]
+    fn stint_end_when_the_fuel_does_not_reach_the_flag() {
+        let mut s = loaded_race();
+        s.session.phase = SessionPhase::Session;
+        s.frame.session_time_left_ms = 3_600_000.0;
+        s.frame.completed_laps = 10;
+        s.frame.best_lap_ms = 100_000;
+        s.frame.game_fuel_per_lap_l = 3.0;
+        s.frame.fuel_l = 4.5;
+        s.fuel.on_frame(34.5);
+        for n in 1..=10 {
+            s.laps.push(lap(n, 100_000));
+            s.fuel.on_lap_completed(34.5 - 3.0 * n as f32, 100_000, true, 5);
+        }
+        let mut mem = Memory::new();
+        let ev = RaceEvent::LapCompleted(lap(10, 100_000));
+        let out = calls(&s, &mut mem, |c, m| coach::on_event(c, m, &ev));
+        assert!(out.contains(&"stint.end:next_lap".to_string()), "{out:?}");
+        assert!(!calls(&s, &mut mem, |c, m| coach::on_event(c, m, &ev)).iter().any(|c| c.starts_with("stint.end")), "once per lap");
+        s.frame.fuel_l = 2.0;
+        assert!(calls(&s, &mut mem, |c, m| coach::on_event(c, m, &ev)).contains(&"stint.end:this_lap".to_string()));
+    }
+
+    #[test]
+    fn quali_release_with_time_for_out_lap_and_one_lap() {
+        let mut s = loaded_race();
+        s.session.session_type = SessionType::Qualifying;
+        s.session.phase = SessionPhase::Session;
+        s.frame.in_pit_box = true;
+        s.laps.push(lap(1, 100_000));
+        let mut mem = Memory::new();
+        // 10 minutes left: plenty of time, nothing yet.
+        s.frame.session_time_left_ms = 600_000.0;
+        assert!(calls(&s, &mut mem, coach::tick).is_empty());
+        // Out-lap 115 s + one lap 100 s + 20 s margin = 235 s.
+        s.frame.session_time_left_ms = 230_000.0;
+        assert_eq!(calls(&s, &mut mem, coach::tick), vec!["quali.release:go"]);
+        assert!(calls(&s, &mut mem, coach::tick).is_empty());
+    }
+
+    #[test]
+    fn run_debrief_back_in_the_pits() {
+        let mut s = loaded_race();
+        s.session.session_type = SessionType::Practice;
+        s.session.phase = SessionPhase::Session;
+        s.laps = vec![lap(1, 101_000), lap(2, 100_500), lap(3, 100_200)];
+        let mut mem = Memory::new();
+        mem.handling_verdict = Some("understeer_entry");
+        let out = calls(&s, &mut mem, |c, m| coach::on_event(c, m, &RaceEvent::PitEntry));
+        assert_eq!(out, vec!["practice.run_debrief"]);
+        assert_eq!(mem.run_laps_start, 3);
+        assert!(mem.handling_verdict.is_none());
+        // No laps in the next "run": nothing to say.
+        assert!(calls(&s, &mut mem, |c, m| coach::on_event(c, m, &RaceEvent::PitEntry)).is_empty());
     }
 }

@@ -47,6 +47,12 @@ pub fn on_event(ctx: &mut Ctx, mem: &mut Memory, ev: &RaceEvent) {
                     let lift_part = if lift.is_empty() { String::new() } else { ctx.frag("fuel.lift_part", &[("corners", lift)]) };
                     ctx.push(CallRequest::new("fuel.save_target").p("save", ctx.fmt.fuel_per_lap(save)).p("lift_part", lift_part));
                 }
+                // Enough fuel with a clear margin: no saving needed, say so once per stint.
+                let margin = ctx.th("fuel.save_target", "push_margin_laps") as f32;
+                if fs.enough && !mem.push_ok_said && fs.from_clean_laps >= 2 && fs.laps_to_go > 2.0 && fs.laps_possible - fs.laps_to_go >= margin {
+                    mem.push_ok_said = true;
+                    ctx.push(CallRequest::new("fuel.save_target").variant("push"));
+                }
             }
             // Strategy plan.
             if let Some(plan) = ctx.engine.crew.plan_pit_lap {

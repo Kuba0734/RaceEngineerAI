@@ -31,3 +31,10 @@ Bewusst **nicht** aufgenommen: `en_US-ryan` (CC BY-NC-SA, nicht kommerziell), `e
 - Konfiguration wie im offiziellen Beispiel (k2-fsa.github.io/sherpa/onnx/tts/pretrained_models/kokoro.html): `model.onnx`, `voices.bin`, `tokens.txt`, `espeak-ng-data`, Lexikon `lexicon-us-en.txt,lexicon-zh.txt` – auch für die britischen Stimmen.
 - Sprecher-IDs aus derselben Seite (0–19 US, 20–27 UK, z. B. 26 = bm_george). In der App sind nur die englischen auswählbar.
 - **Live prüfen:** Laden und Klang in der App.
+
+## VoiceStudio (optional, lokal)
+
+- Quelle: github.com/debpalash/VoiceStudio (AGPL-3.0; Standardmodell OmniVoice laut deren Lizenzliste nur nicht-kommerziell). Wird nicht mitgeliefert – der Nutzer betreibt es selbst.
+- Schnittstelle: OpenAI-kompatibel `POST /v1/audio/speech` auf `http://127.0.0.1:3900` (Body: `model`, `input`, `voice` = Profil-ID, `language`, `response_format: "pcm"` → 24 kHz s16le mono, `speed`). Profile: `GET /profiles`. Live geprüft mit VoiceStudio 0.5.7 (RTX 3060 Ti: 1,2–2,3 s pro Satz).
+- In der App: Stimmen-ID `voicestudio:<profil-id>`; nur localhost-Adressen; Cache der gerenderten Sätze; bei Fehler/Zeitüberschreitung 20 s Pause und Rückfall auf die Piper-Standardstimme. Spotter weiter über vorgerenderte Clips.
+- Live-Test: `cargo test voicestudio -- --ignored --nocapture`.

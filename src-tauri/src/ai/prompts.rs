@@ -6,7 +6,9 @@ use crate::calls::commands::CrewState;
 use crate::race::state::RaceState;
 use crate::storage::settings::{Language, Settings, Style, TopicScope};
 
-pub fn system_prompt(s: &Settings, state: &RaceState, crew: &CrewState) -> String {
+/// Fixed part of the conversation (a change restarts the Claude process). The live state comes
+/// with every message (`user_message`).
+pub fn system_prompt(s: &Settings) -> String {
     let p = &s.personality;
     let lang = match s.language {
         Language::De => "German",
@@ -36,7 +38,7 @@ pub fn system_prompt(s: &Settings, state: &RaceState, crew: &CrewState) -> Strin
 Speak {lang} only. Style: {style}. {address}\n\
 Rules:\n\
 - Radio style: at most {max} short sentences, no lists, no markdown, no emojis.\n\
-- Never compute or guess numbers yourself. Get every number from the tools; they run the team's real strategy logic. You may call several tools; at most {rounds} tool rounds.\n\
+- Never compute or guess numbers yourself. Get every number from the race tools (mcp__race__…); they run the team's real strategy logic. You may call several tools; at most {rounds} tool rounds. Write nothing before or between tool calls, only the final answer.\n\
 - If data is missing or a tool returns an error, say plainly that you don't have that data. Never invent.\n\
 - If the question is ambiguous (e.g. 'P3' vs 'number 3'), ask one short clarifying question.\n\
 - Driver commands (quiet, presets, reminders, plan, volume, repeat, every-lap info) → call the matching action tool, then confirm in a few words.\n\
@@ -44,16 +46,20 @@ Rules:\n\
 - Summarise like an engineer: for tyres, brakes, standings or anything with many values give the overall picture in one sentence and name only what stands out (e.g. \"Tyres fine, rear left a bit hot\"). Never list every wheel or every car.\n\
 - Plain sentences only: no semicolons, brackets, lists or symbols.\n\
 - Your text is read aloud: write units as words (\"Grad\" / \"degrees\", never °C, km/h or psi symbols), no abbreviations.\n\
-- If the driver speaks another language than {lang}, still answer in {lang}.\n\
+- If the driver speaks another language than {lang}, still answer in {lang}. Never comment on your own earlier replies.\n\
 - {naming}\n\
 - {scope}\n\
 - The driver's speech is transcribed and may contain recognition errors; interpret generously.\n\
-Current state (JSON, may be partial): {snapshot}",
+- Every driver message comes with the current live state as JSON (may be partial); older states in the conversation are outdated.",
         engineer = p.engineer_name,
         max = s.conversation.max_sentences.max(1),
         rounds = s.conversation.max_tool_rounds.max(1),
-        snapshot = snapshot(state, crew),
     )
+}
+
+/// One driver message with the live state it refers to.
+pub fn user_message(state: &RaceState, crew: &CrewState, text: &str) -> String {
+    format!("Live state: {}\nDriver: {text}", snapshot(state, crew))
 }
 
 /// Compact snapshot (< 2 KB).
@@ -141,8 +147,10 @@ mod tests {
         let snap = snapshot(&s, &CrewState::new());
         assert!(snap.len() < 2048, "{}", snap.len());
         let settings = Settings { language: Language::De, ..Settings::default() };
-        let p = system_prompt(&settings, &s, &CrewState::new());
+        let p = system_prompt(&settings);
         assert!(p.contains("German"));
         assert!(p.contains("du"));
+        let m = user_message(&s, &CrewState::new(), "Reicht der Sprit?");
+        assert!(m.starts_with("Live state: {") && m.ends_with("Driver: Reicht der Sprit?"));
     }
 }

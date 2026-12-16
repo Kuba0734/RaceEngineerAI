@@ -28,12 +28,22 @@ pub fn db_path() -> PathBuf {
     local_dir().join("sessions.sqlite")
 }
 
+/// Empty working folder of the Claude CLI (so no project files of anything else are read).
+pub fn claude_dir() -> PathBuf {
+    local_dir().join("claude")
+}
+
+/// Wordings of the calls written by Claude, per language.
+pub fn variants_path(lang: &str) -> PathBuf {
+    config_dir().join(format!("variants_{lang}.json"))
+}
+
 pub fn settings_path() -> PathBuf {
     config_dir().join("settings.json")
 }
 
 pub fn ensure_dirs() -> std::io::Result<()> {
-    for d in [config_dir(), local_dir(), logs_dir(), models_dir(), replays_dir()] {
+    for d in [config_dir(), local_dir(), logs_dir(), models_dir(), replays_dir(), claude_dir()] {
         std::fs::create_dir_all(d)?;
     }
     Ok(())

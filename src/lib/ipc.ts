@@ -24,9 +24,14 @@ import type { VoiceRole } from "./bindings/VoiceRole";
 import type { WidgetLayout } from "./bindings/WidgetLayout";
 import type { DataCheck } from "./bindings/DataCheck";
 import type { ReplayFile } from "./bindings/ReplayFile";
+import type { VsProfile } from "./bindings/VsProfile";
+import type { ClaudeInfo } from "./bindings/ClaudeInfo";
+import type { VariantStatus } from "./bindings/VariantStatus";
 
 export type {
   AudioDevices,
+  ClaudeInfo,
+  VariantStatus,
   BroadcastingStatus,
   CatalogView,
   DownloadProgress,
@@ -76,6 +81,10 @@ export const api = {
   listReplays: () => invoke<string[]>("list_replays"),
   startReplay: (name: string) => invoke<void>("start_replay", { name }),
   getDatacheck: () => invoke<DataCheck>("get_datacheck"),
+  voicestudioProfiles: (url: string) => invoke<VsProfile[]>("voicestudio_profiles", { url }),
+  claudeInfo: () => invoke<ClaudeInfo>("claude_info"),
+  variantsStatus: () => invoke<VariantStatus>("variants_status"),
+  regenerateVariants: () => invoke<void>("regenerate_variants"),
   setRecording: (on: boolean) => invoke<void>("set_recording", { on }),
   checkRecording: (name: string) => invoke<string[]>("check_recording", { name }),
   replayFiles: () => invoke<[string, ReplayFile[]]>("replay_files"),

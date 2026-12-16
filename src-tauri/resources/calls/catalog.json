@@ -50,7 +50,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "session.spotter_intro",
@@ -202,7 +203,8 @@
      "unit": "s"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "safety"
   },
   {
    "id": "flag.yellow_ahead",
@@ -228,7 +230,8 @@
      "step": 1,
      "unit": "s"
     }
-   }
+   },
+   "module": "safety"
   },
   {
    "id": "flag.fcy",
@@ -245,7 +248,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "safety"
   },
   {
    "id": "flag.green",
@@ -263,7 +267,8 @@
     "race"
    ],
    "enabled": true,
-   "excited": true
+   "excited": true,
+   "module": "safety"
   },
   {
    "id": "flag.white",
@@ -278,7 +283,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "safety"
   },
   {
    "id": "flag.debris",
@@ -295,7 +301,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "safety"
   },
   {
    "id": "flag.checkered",
@@ -312,7 +319,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "safety"
   },
   {
    "id": "penalty.track_limits",
@@ -346,7 +354,8 @@
      "unit": "0 = unknown"
     }
    },
-   "requires": "hasTrackLimits"
+   "requires": "hasTrackLimits",
+   "module": "safety"
   },
   {
    "id": "penalty.received",
@@ -363,7 +372,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "safety"
   },
   {
    "id": "penalty.reminder",
@@ -389,7 +399,8 @@
      "step": 1,
      "unit": "laps"
     }
-   }
+   },
+   "module": "safety"
   },
   {
    "id": "race.time_left",
@@ -429,7 +440,8 @@
      "step": 1,
      "unit": "min"
     }
-   }
+   },
+   "module": "gaps"
   },
   {
    "id": "gap.ahead",
@@ -455,7 +467,8 @@
      "unit": "s"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "gap.behind",
@@ -481,7 +494,8 @@
      "unit": "s"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "gap.trend_rival",
@@ -513,7 +527,8 @@
      "unit": ""
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "gap.catch_prediction",
@@ -538,7 +553,8 @@
      "unit": "laps"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "rival.sector_strength",
@@ -563,7 +579,8 @@
      "unit": "tenths"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "rival.attack_hint",
@@ -588,7 +605,8 @@
      "unit": "tenths"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "rival.info",
@@ -604,7 +622,8 @@
     "race"
    ],
    "enabled": false,
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "gaps"
   },
   {
    "id": "fuel.status",
@@ -622,7 +641,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "fuel"
   },
   {
    "id": "fuel.critical",
@@ -648,7 +668,8 @@
      "step": 1,
      "unit": "laps"
     }
-   }
+   },
+   "module": "fuel"
   },
   {
    "id": "fuel.save_target",
@@ -663,7 +684,17 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "fuel",
+   "thresholds": {
+    "push_margin_laps": {
+     "default": 1.5,
+     "min": 0.5,
+     "max": 5,
+     "step": 0.5,
+     "unit": "laps"
+    }
+   }
   },
   {
    "id": "pit.window",
@@ -678,7 +709,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "pit"
   },
   {
    "id": "pit.fuel_amount",
@@ -693,7 +725,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "pit"
   },
   {
    "id": "pit.exit_position",
@@ -709,7 +742,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "pit"
   },
   {
    "id": "pit.rival_pitting",
@@ -734,7 +768,8 @@
      "unit": "pos"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "pit"
   },
   {
    "id": "pit.undercut",
@@ -750,7 +785,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "pit"
   },
   {
    "id": "pit.plan",
@@ -774,7 +810,8 @@
      "step": 1,
      "unit": "laps"
     }
-   }
+   },
+   "module": "pit"
   },
   {
    "id": "prerace.start_fuel",
@@ -790,7 +827,8 @@
     "practice",
     "qualifying"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "fuel"
   },
   {
    "id": "tyre.cold",
@@ -817,7 +855,8 @@
      "unit": "°C"
     }
    },
-   "requires": "hasTyreCoreTemps"
+   "requires": "hasTyreCoreTemps",
+   "module": "tyres"
   },
   {
    "id": "tyre.overheat",
@@ -844,7 +883,8 @@
      "unit": "°C"
     }
    },
-   "requires": "hasTyreCoreTemps"
+   "requires": "hasTyreCoreTemps",
+   "module": "tyres"
   },
   {
    "id": "tyre.pressure_live",
@@ -872,7 +912,8 @@
      "unit": "psi"
     }
    },
-   "requires": "hasTyreCoreTemps"
+   "requires": "hasTyreCoreTemps",
+   "module": "tyres"
   },
   {
    "id": "tyre.pressure_next_stint",
@@ -899,7 +940,8 @@
      "unit": "psi"
     }
    },
-   "requires": "hasTyreCoreTemps|hasPitTyreCheck"
+   "requires": "hasTyreCoreTemps|hasPitTyreCheck",
+   "module": "tyres"
   },
   {
    "id": "tyre.wet_switch",
@@ -926,7 +968,8 @@
      "unit": "early/normal/late"
     }
    },
-   "requires": "hasWeatherForecast"
+   "requires": "hasWeatherForecast",
+   "module": "tyres"
   },
   {
    "id": "brake.wear",
@@ -953,7 +996,8 @@
      "unit": "mm"
     }
    },
-   "requires": "hasBrakeWear"
+   "requires": "hasBrakeWear",
+   "module": "tyres"
   },
   {
    "id": "brake.temp",
@@ -980,7 +1024,8 @@
      "unit": "°C"
     }
    },
-   "requires": "hasBrakeWear"
+   "requires": "hasBrakeWear",
+   "module": "tyres"
   },
   {
    "id": "damage.report",
@@ -1007,7 +1052,8 @@
      "unit": "s"
     }
    },
-   "requires": "hasCarDamage|hasRepairTimes"
+   "requires": "hasCarDamage|hasRepairTimes",
+   "module": "safety"
   },
   {
    "id": "assist.tc",
@@ -1033,7 +1079,8 @@
      "unit": "%"
     }
    },
-   "requires": "hasTcActive"
+   "requires": "hasTcActive",
+   "module": "driving"
   },
   {
    "id": "assist.lockup",
@@ -1060,7 +1107,8 @@
      "unit": ""
     }
    },
-   "requires": "hasWheelSlip"
+   "requires": "hasWheelSlip",
+   "module": "driving"
   },
   {
    "id": "car.lights",
@@ -1078,7 +1126,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasLightsWipers"
+   "requires": "hasLightsWipers",
+   "module": "safety"
   },
   {
    "id": "car.wipers",
@@ -1096,7 +1145,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasLightsWipers"
+   "requires": "hasLightsWipers",
+   "module": "safety"
   },
   {
    "id": "car.stint_time",
@@ -1130,7 +1180,8 @@
      "unit": "min"
     }
    },
-   "requires": "hasStintTime"
+   "requires": "hasStintTime",
+   "module": "session"
   },
   {
    "id": "weather.forecast",
@@ -1148,7 +1199,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasWeatherForecast"
+   "requires": "hasWeatherForecast",
+   "module": "tyres"
   },
   {
    "id": "track.grip",
@@ -1165,7 +1217,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "tyres"
   },
   {
    "id": "track.temp",
@@ -1191,7 +1244,8 @@
      "step": 1,
      "unit": "°C"
     }
-   }
+   },
+   "module": "tyres"
   },
   {
    "id": "lap.corner_feedback",
@@ -1223,7 +1277,8 @@
      "step": 0.02,
      "unit": "s"
     }
-   }
+   },
+   "module": "driving"
   },
   {
    "id": "lap.biggest_loss",
@@ -1249,7 +1304,8 @@
      "step": 0.02,
      "unit": "s"
     }
-   }
+   },
+   "module": "driving"
   },
   {
    "id": "lap.praise_sector",
@@ -1266,7 +1322,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "driving"
   },
   {
    "id": "lap.personal_best",
@@ -1283,7 +1340,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "driving"
   },
   {
    "id": "lap.consistency",
@@ -1316,7 +1374,8 @@
      "step": 0.1,
      "unit": "s"
     }
-   }
+   },
+   "module": "driving"
   },
   {
    "id": "setup.handling",
@@ -1332,7 +1391,8 @@
     "practice",
     "qualifying"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "driving"
   },
   {
    "id": "driver.after_mistake",
@@ -1349,7 +1409,8 @@
     "qualifying",
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "quali.position",
@@ -1365,7 +1426,8 @@
     "qualifying"
    ],
    "enabled": true,
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "practice_quali"
   },
   {
    "id": "quali.traffic_gap",
@@ -1390,7 +1452,8 @@
      "unit": "s"
     }
    },
-   "requires": "hasBroadcastTiming"
+   "requires": "hasBroadcastTiming",
+   "module": "practice_quali"
   },
   {
    "id": "quali.push_now",
@@ -1405,7 +1468,8 @@
    "sessions": [
     "qualifying"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "practice_quali"
   },
   {
    "id": "quali.time_for_lap",
@@ -1420,7 +1484,8 @@
    "sessions": [
     "qualifying"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "practice_quali"
   },
   {
    "id": "prerace.briefing",
@@ -1435,7 +1500,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "prerace.formation",
@@ -1450,7 +1516,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "stint.summary",
@@ -1465,7 +1532,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "race.summary",
@@ -1480,7 +1548,8 @@
    "sessions": [
     "race"
    ],
-   "enabled": true
+   "enabled": true,
+   "module": "session"
   },
   {
    "id": "crew.ack",
@@ -1718,7 +1787,8 @@
      "unit": ""
     }
    },
-   "requires": "hasIncidents"
+   "requires": "hasIncidents",
+   "module": "safety"
   },
   {
    "id": "car.engine",
@@ -1736,7 +1806,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasEngineWarnings"
+   "requires": "hasEngineWarnings",
+   "module": "safety"
   },
   {
    "id": "damage.repair",
@@ -1754,7 +1825,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasRepairTimes"
+   "requires": "hasRepairTimes",
+   "module": "safety"
   },
   {
    "id": "pit.menu_check",
@@ -1770,7 +1842,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasPitMenu"
+   "requires": "hasPitMenu",
+   "module": "pit"
   },
   {
    "id": "tyre.after_stop",
@@ -1797,7 +1870,8 @@
      "unit": "°C"
     }
    },
-   "requires": "hasPitTyreCheck"
+   "requires": "hasPitTyreCheck",
+   "module": "tyres"
   },
   {
    "id": "flag.pace",
@@ -1813,7 +1887,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasSafetyCarPacing"
+   "requires": "hasSafetyCarPacing",
+   "module": "safety"
   },
   {
    "id": "weather.wet_declared",
@@ -1831,7 +1906,8 @@
     "race"
    ],
    "enabled": true,
-   "requires": "hasWetDeclared"
+   "requires": "hasWetDeclared",
+   "module": "tyres"
   },
   {
    "id": "race.start_lights",
@@ -1848,7 +1924,8 @@
    ],
    "enabled": true,
    "requires": "hasStartLights",
-   "excited": true
+   "excited": true,
+   "module": "safety"
   },
   {
    "id": "traffic.faster_class",
@@ -1882,7 +1959,8 @@
      "unit": "%"
     }
    },
-   "requires": "hasRelative"
+   "requires": "hasRelative",
+   "module": "gaps"
   },
   {
    "id": "traffic.slower_ahead",
@@ -1916,7 +1994,8 @@
      "unit": "%"
     }
    },
-   "requires": "hasRelative"
+   "requires": "hasRelative",
+   "module": "gaps"
   },
   {
    "id": "weather.trend",
@@ -1950,7 +2029,302 @@
      "unit": "%"
     }
    },
-   "requires": "hasRainTrend"
+   "requires": "hasRainTrend",
+   "module": "tyres"
+  },
+  {
+   "id": "lap.sector_delta",
+   "group": "performance",
+   "priority": "info",
+   "cooldownS": 0,
+   "expiryS": 20,
+   "frequency": {
+    "kind": "every_n_laps",
+    "n": 2
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice",
+    "qualifying"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "min_s": {
+     "default": 0.2,
+     "min": 0.05,
+     "max": 1.0,
+     "step": 0.05,
+     "unit": "s"
+    }
+   },
+   "module": "driving"
+  },
+  {
+   "id": "lap.time",
+   "group": "performance",
+   "priority": "info",
+   "cooldownS": 0,
+   "expiryS": 10,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice"
+   ],
+   "enabled": true,
+   "module": "driving"
+  },
+  {
+   "id": "race.pace",
+   "group": "race",
+   "priority": "info",
+   "cooldownS": 0,
+   "expiryS": 20,
+   "frequency": {
+    "kind": "every_n_laps",
+    "n": 5
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "min_tenths": {
+     "default": 1,
+     "min": 0.5,
+     "max": 10,
+     "step": 0.5,
+     "unit": "tenths"
+    },
+    "cars_around": {
+     "default": 2,
+     "min": 1,
+     "max": 5,
+     "step": 1,
+     "unit": "cars"
+    }
+   },
+   "module": "gaps"
+  },
+  {
+   "id": "race.overtake",
+   "group": "race",
+   "priority": "normal",
+   "cooldownS": 8,
+   "expiryS": 6,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "stable_s": {
+     "default": 3,
+     "min": 1,
+     "max": 10,
+     "step": 0.5,
+     "unit": "s"
+    }
+   },
+   "module": "gaps"
+  },
+  {
+   "id": "race.halfway",
+   "group": "race",
+   "priority": "info",
+   "cooldownS": 0,
+   "expiryS": 30,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "module": "gaps"
+  },
+  {
+   "id": "traffic.lapped_ahead",
+   "group": "race",
+   "priority": "normal",
+   "cooldownS": 45,
+   "expiryS": 4,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "ahead_s": {
+     "default": 3,
+     "min": 0.5,
+     "max": 8,
+     "step": 0.5,
+     "unit": "s"
+    }
+   },
+   "requires": "hasRelative",
+   "module": "gaps"
+  },
+  {
+   "id": "stint.briefing",
+   "group": "fuel_pit",
+   "priority": "normal",
+   "cooldownS": 0,
+   "expiryS": 20,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "module": "pit"
+  },
+  {
+   "id": "stint.end",
+   "group": "fuel_pit",
+   "priority": "high",
+   "cooldownS": 0,
+   "expiryS": 25,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "race"
+   ],
+   "enabled": true,
+   "module": "pit"
+  },
+  {
+   "id": "session.recap",
+   "group": "prepost",
+   "priority": "info",
+   "cooldownS": 0,
+   "expiryS": 60,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice",
+    "qualifying",
+    "race"
+   ],
+   "enabled": true,
+   "module": "session"
+  },
+  {
+   "id": "crew.encourage",
+   "group": "performance",
+   "priority": "info",
+   "cooldownS": 900,
+   "expiryS": 15,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice",
+    "race"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "improve_s": {
+     "default": 0.3,
+     "min": 0.1,
+     "max": 2.0,
+     "step": 0.1,
+     "unit": "s"
+    }
+   },
+   "module": "session"
+  },
+  {
+   "id": "practice.run_debrief",
+   "group": "quali",
+   "priority": "normal",
+   "cooldownS": 0,
+   "expiryS": 40,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice",
+    "qualifying"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "min_laps": {
+     "default": 2,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "unit": "laps"
+    }
+   },
+   "module": "practice_quali"
+  },
+  {
+   "id": "quali.release",
+   "group": "quali",
+   "priority": "high",
+   "cooldownS": 0,
+   "expiryS": 30,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "practice",
+    "qualifying"
+   ],
+   "enabled": true,
+   "thresholds": {
+    "margin_s": {
+     "default": 20,
+     "min": 0,
+     "max": 90,
+     "step": 5,
+     "unit": "s"
+    },
+    "laps": {
+     "default": 1,
+     "min": 1,
+     "max": 3,
+     "step": 1,
+     "unit": "laps"
+    }
+   },
+   "module": "practice_quali"
+  },
+  {
+   "id": "quali.summary",
+   "group": "quali",
+   "priority": "normal",
+   "cooldownS": 0,
+   "expiryS": 60,
+   "frequency": {
+    "kind": "always"
+   },
+   "voice": "engineer",
+   "sessions": [
+    "qualifying"
+   ],
+   "enabled": true,
+   "module": "practice_quali"
   }
  ]
 }

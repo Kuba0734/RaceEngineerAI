@@ -4,10 +4,10 @@
 //! (`default`, `calm`, `motivating`, `british`, `formal`, `short`, `normal`, `double`).
 //! Sub-variants use `call_id:sub`. Placeholders: `{name}`.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
-use parking_lot::Mutex;
+use parking_lot::{Mutex, RwLock};
 use serde_json::Value;
 
 use crate::storage::settings::Language;
@@ -34,6 +34,73 @@ fn variants<'a>(v: &'a Value, keys: &[&str]) -> Vec<&'a str> {
         _ => None,
     };
     list.and_then(|l| l.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).collect()).unwrap_or_default()
+}
+
+/// Extra wordings per key of one language.
+type Extra = HashMap<String, Vec<String>>;
+
+/// Extra wordings written by Claude (`ai::variants`), per language and key.
+fn extra() -> &'static RwLock<HashMap<Language, Extra>> {
+    static X: OnceLock<RwLock<HashMap<Language, Extra>>> = OnceLock::new();
+    X.get_or_init(|| RwLock::new(HashMap::new()))
+}
+
+/// Replaces the extra wordings of one language (only those that pass `valid_variant`).
+pub fn set_extra(lang: Language, entries: Extra) -> usize {
+    let t = table(lang);
+    let mut kept = HashMap::new();
+    for (k, list) in entries {
+        let Some(v) = t.get(&k) else { continue };
+        let originals = variants(v, &[]);
+        let ok: Vec<String> = list.into_iter().filter(|x| valid_variant(x, &originals)).collect();
+        if !ok.is_empty() {
+            kept.insert(k, ok);
+        }
+    }
+    let n = kept.values().map(Vec::len).sum();
+    extra().write().insert(lang, kept);
+    n
+}
+
+pub fn extra_count(lang: Language) -> usize {
+    extra().read().get(&lang).map(|m| m.values().map(Vec::len).sum()).unwrap_or(0)
+}
+
+/// `{name}` placeholders of a template.
+pub fn placeholders(t: &str) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let mut rest = t;
+    while let Some(a) = rest.find('{') {
+        let Some(b) = rest[a..].find('}') else { break };
+        out.insert(rest[a + 1..a + b].to_string());
+        rest = &rest[a + b + 1..];
+    }
+    out
+}
+
+/// A written wording may only use placeholders the originals use, must use those every
+/// original uses, and stays short and plain (it is spoken over the radio).
+pub fn valid_variant(v: &str, originals: &[&str]) -> bool {
+    if originals.is_empty() || v.trim().is_empty() || v.contains('\n') || v.chars().any(|c| matches!(c, '*' | '#' | '`' | '[' | ']' | '<' | '>')) {
+        return false;
+    }
+    let sets: Vec<BTreeSet<String>> = originals.iter().map(|o| placeholders(o)).collect();
+    let union: BTreeSet<String> = sets.iter().flatten().cloned().collect();
+    let common: BTreeSet<String> = sets.iter().skip(1).fold(sets[0].clone(), |acc, s| acc.intersection(s).cloned().collect());
+    let p = placeholders(v);
+    let longest = originals.iter().map(|o| o.chars().count()).max().unwrap_or(0);
+    p.is_subset(&union) && common.is_subset(&p) && v.chars().count() <= longest * 8 / 5 + 20 && !originals.contains(&v)
+}
+
+/// Keys whose wording Claude may vary, with their current variants (default style first).
+pub fn variable_keys(lang: Language, style_keys: &[&str], allow: impl Fn(&str) -> bool) -> Vec<(String, Vec<String>)> {
+    let mut v: Vec<(String, Vec<String>)> = table(lang)
+        .iter()
+        .filter(|(k, _)| allow(k.split(':').next().unwrap_or(k)))
+        .map(|(k, v)| (k.clone(), variants(v, style_keys).into_iter().map(String::from).collect()))
+        .collect();
+    v.sort_by(|a, b| a.0.cmp(&b.0));
+    v
 }
 
 /// Picks a variant, avoiding the one used last time for the same key.
@@ -106,8 +173,12 @@ fn sentences(s: &str) -> String {
 pub fn render(lang: Language, key: &str, style_keys: &[&str], params: &[(&str, String)]) -> Option<String> {
     let t = table(lang);
     let v = t.get(key)?;
-    let opts = variants(v, style_keys);
-    pick(key, &opts).map(|tpl| fill(tpl, params))
+    let mut opts: Vec<String> = variants(v, style_keys).into_iter().map(String::from).collect();
+    if let Some(more) = extra().read().get(&lang).and_then(|m| m.get(key)) {
+        opts.extend(more.iter().cloned());
+    }
+    let refs: Vec<&str> = opts.iter().map(String::as_str).collect();
+    pick(key, &refs).map(|tpl| fill(tpl, params))
 }
 
 /// All variants (for pre-rendering spotter clips).
@@ -152,6 +223,21 @@ mod tests {
     #[test]
     fn missing_params_are_dropped() {
         assert_eq!(fill("Gap {gap}{trend_part}.", &[("gap", "1.2".into())]), "Gap 1.2.");
+    }
+
+    #[test]
+    fn written_wordings_keep_the_placeholders() {
+        let orig = ["Abstand nach vorne {gap}{trend_part}.", "Nach vorne {gap}{trend_part}."];
+        assert!(valid_variant("Vorne sind es {gap}{trend_part}.", &orig));
+        assert!(!valid_variant("Vorne sind es {gap}.", &orig), "drops a placeholder every original uses");
+        assert!(!valid_variant("Vorne {gap} zu {car}.{trend_part}", &orig), "invents a placeholder");
+        assert!(!valid_variant("**Vorne** {gap}{trend_part}", &orig), "markdown");
+        let opt = ["Runde {laptime}.", "{laptime}."];
+        assert!(valid_variant("Das war eine {laptime}.", &opt));
+        let n = set_extra(Language::En, HashMap::from([("crew.filler".to_string(), vec!["Stand by.".to_string(), "{x} bad".to_string()])]));
+        assert_eq!(n, 1);
+        assert_eq!(extra_count(Language::En), 1);
+        set_extra(Language::En, HashMap::new());
     }
 
     #[test]

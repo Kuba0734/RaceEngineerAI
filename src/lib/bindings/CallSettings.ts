@@ -2,4 +2,8 @@
 import type { CallOverride } from "./CallOverride";
 import type { CustomPreset } from "./CustomPreset";
 
-export type CallSettings = { preset: string, overrides: { [key in string]: CallOverride }, custom_presets: { [key in string]: CustomPreset }, };
+export type CallSettings = { preset: string, overrides: { [key in string]: CallOverride }, custom_presets: { [key in string]: CustomPreset }, 
+/**
+ * Coaching modules switched off/on as a whole (missing = on).
+ */
+modules: { [key in string]: boolean }, };

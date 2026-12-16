@@ -41,7 +41,15 @@ pub struct CallDef {
     /// Spoken fast and energetic (start lights, green flag).
     #[serde(default)]
     pub excited: bool,
+    /// Coaching module the call belongs to (switched as a whole in the settings). None = always
+    /// on with its group (spotter, answers to the driver, radio check).
+    #[serde(default)]
+    #[ts(optional)]
+    pub module: Option<String>,
 }
+
+/// Coaching modules in display order.
+pub const MODULES: &[&str] = &["safety", "fuel", "tyres", "driving", "gaps", "pit", "practice_quali", "session"];
 
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -114,6 +122,8 @@ pub struct EffectiveCall {
     pub sessions: Vec<SessionKind>,
     pub thresholds: BTreeMap<String, f64>,
     pub excited: bool,
+    #[ts(optional)]
+    pub module: Option<String>,
 }
 
 fn apply(e: &mut EffectiveCall, o: &CallOverride, spotter: bool) {
@@ -170,6 +180,7 @@ pub fn resolve_all(s: &Settings, preset_override: Option<&str>) -> BTreeMap<Stri
                 sessions: c.sessions.clone(),
                 thresholds: c.thresholds.iter().map(|(k, t)| (k.clone(), t.default)).collect(),
                 excited: c.excited,
+                module: c.module.clone(),
             };
             if let Some(p) = builtin {
                 if !p.only_groups.is_empty() && !p.only_groups.contains(&c.group) {
@@ -198,6 +209,10 @@ pub fn resolve_all(s: &Settings, preset_override: Option<&str>) -> BTreeMap<Stri
                 }
                 apply(&mut e, &o, spotter);
             }
+            // A switched-off coaching module silences all its calls, whatever else says.
+            if c.module.as_ref().is_some_and(|m| s.calls.modules.get(m) == Some(&false)) {
+                e.enabled = false;
+            }
             (c.id.clone(), e)
         })
         .collect()
@@ -225,6 +240,26 @@ mod tests {
         let r = resolve_all(&s, Some("spotter_only"));
         assert!(r["spotter.left"].enabled);
         assert!(!r["gap.ahead"].enabled);
+        assert!(r["fuel.critical"].enabled);
+    }
+
+    #[test]
+    fn every_call_has_a_known_module_or_none() {
+        for c in calls() {
+            if let Some(m) = &c.module {
+                assert!(MODULES.contains(&m.as_str()), "{} has unknown module {m}", c.id);
+            }
+        }
+        assert!(def("spotter.left").is_some_and(|c| c.module.is_none()));
+    }
+
+    #[test]
+    fn module_off_silences_its_calls() {
+        let mut s = Settings::default();
+        s.calls.modules.insert("gaps".into(), false);
+        let r = resolve_all(&s, None);
+        assert!(!r["gap.ahead"].enabled);
+        assert!(r["spotter.left"].enabled);
         assert!(r["fuel.critical"].enabled);
     }
 

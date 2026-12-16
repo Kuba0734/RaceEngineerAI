@@ -98,6 +98,8 @@ pub struct RaceState {
     pub pit_entry_pct: Option<f32>,
     /// Consumption of earlier sessions with this car and track (loaded from the database).
     pub fuel_history: Option<crate::race::fuel_plan::FuelHistory>,
+    /// Earlier sessions here (loaded from the database at the session start).
+    pub recap: Option<crate::storage::db::SessionRecap>,
     /// Test mode: raw values of the game and counters for the data rates.
     pub raw_values: Vec<(String, String)>,
     pub frames_seen: u64,
@@ -187,6 +189,7 @@ impl RaceState {
             own_stops: 0,
             pit_entry_pct: None,
             fuel_history: None,
+            recap: None,
             raw_values: Vec::new(),
             frames_seen: 0,
             cars_seen: 0,

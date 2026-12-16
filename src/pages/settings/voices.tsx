@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { motion } from "motion/react";
 import { api, on, type AudioDevices, type DownloadProgress, type ModelStatus } from "@/lib/ipc";
 import type { VoiceProfile } from "@/lib/bindings/VoiceProfile";
+import type { VoiceStudioSettings } from "@/lib/bindings/VoiceStudioSettings";
+import type { VsProfile } from "@/lib/bindings/VsProfile";
 import { Badge, Button, Card, Field, NumberInput, Segmented, Select, Slider, TextInput, Toggle, useAsync } from "@/components/ui";
 import { bytes } from "@/lib/format";
 import { useSettings } from "./basic";
@@ -23,6 +25,53 @@ function useModels(): [ModelStatus[], Record<string, DownloadProgress>, (m: Mode
     return () => void un.then((f) => f());
   }, []);
   return [models, progress, setModels];
+}
+
+/** Voice profiles of the local VoiceStudio server (empty when off or not running). */
+function useVoiceStudio(): { profiles: VsProfile[]; error: string | null; reload: () => void } {
+  const [s] = useSettings();
+  const vs = s.voicestudio;
+  const [state, setState] = useState<{ profiles: VsProfile[]; error: string | null }>({ profiles: [], error: null });
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!vs.enabled) return;
+    let alive = true;
+    api.voicestudioProfiles(vs.url).then((p) => alive && setState({ profiles: p, error: null })).catch((e: unknown) => alive && setState({ profiles: [], error: String(e) }));
+    return () => {
+      alive = false;
+    };
+  }, [vs.enabled, vs.url, n]);
+  return { ...(vs.enabled ? state : { profiles: [], error: null }), reload: () => setN((x) => x + 1) };
+}
+
+/** Optional voice source: cloned voices from a VoiceStudio server on this PC. */
+function VoiceStudioCard() {
+  const { t } = useTranslation();
+  const [s, up] = useSettings();
+  const vs = s.voicestudio;
+  const set = (patch: Partial<VoiceStudioSettings>) => up((x) => ({ ...x, voicestudio: { ...x.voicestudio, ...patch } }));
+  const { profiles, error, reload } = useVoiceStudio();
+  return (
+    <Card title={t("vs.title")} subtitle={t("vs.subtitle")} actions={vs.enabled && <Badge tone={error ? "danger" : profiles.length ? "ok" : "dim"}>{error ? t("vs.offline") : t("vs.profiles", { n: profiles.length })}</Badge>}>
+      <Toggle checked={vs.enabled} onChange={(v) => set({ enabled: v })} label={t("vs.enable")} hint={t("vs.enableHint")} />
+      {vs.enabled && (
+        <>
+          <Field label={t("vs.url")} hint={t("vs.urlHint")}>
+            <div className="flex gap-2">
+              <TextInput value={vs.url} onChange={(v) => set({ url: v })} className="w-56" />
+              <Button small onClick={reload}>{t("vs.test")}</Button>
+            </div>
+          </Field>
+          <Field label={t("vs.timeout")} hint={t("vs.timeoutHint")}>
+            <Slider value={vs.timeout_s} min={2} max={20} step={1} onChange={(v) => set({ timeout_s: v })} format={(v) => `${v} s`} />
+          </Field>
+          <Toggle checked={vs.cache} onChange={(v) => set({ cache: v })} label={t("vs.cache")} hint={t("vs.cacheHint")} />
+          {error && <p className="mt-2 text-xs text-danger">{t("vs.error")}</p>}
+          <p className="mt-2 text-xs text-warn">{t("vs.gpuHint")}</p>
+        </>
+      )}
+    </Card>
+  );
 }
 
 function CustomVoices({ onDone }: { onDone: (m: ModelStatus[]) => void }) {
@@ -95,10 +144,18 @@ function VoiceCard({ role }: { role: "engineer" | "spotter" }) {
   const { t } = useTranslation();
   const [s, up] = useSettings();
   const [models] = useModels();
+  const studio = useVoiceStudio();
   const p = s.voices[role];
   const set = (patch: Partial<VoiceProfile>) => up((x) => ({ ...x, voices: { ...x.voices, [role]: { ...x.voices[role], ...patch } } }));
   const fx = p.radio_fx;
-  const voicesFor = (lang: string) => models.filter((m) => m.kind === "voice" && m.lang === lang).map((m) => ({ value: m.id, label: `${m.name}${m.installed ? "" : ` (${t("models.notInstalled")})`}` }));
+  const voicesFor = (lang: string) => {
+    const list = models.filter((m) => m.kind === "voice" && m.lang === lang).map((m) => ({ value: m.id, label: `${m.name}${m.installed ? "" : ` (${t("models.notInstalled")})`}` }));
+    // VoiceStudio voices speak every language; a chosen one stays listed while the server is off.
+    const vs = studio.profiles.map((v) => ({ value: `voicestudio:${v.id}`, label: `VoiceStudio · ${v.name || v.id}` }));
+    const chosen = lang === "de" ? p.voice_de : p.voice_en;
+    if (chosen.startsWith("voicestudio:") && !vs.some((o) => o.value === chosen)) vs.push({ value: chosen, label: `VoiceStudio · ${chosen.slice(12)} (${t("vs.offline")})` });
+    return [...list, ...vs];
+  };
   return (
     <Card title={t(`voices.${role}`)} actions={<Button small onClick={() => void flush().then(() => api.previewVoice(role))}>{t("common.preview")}</Button>}>
       <Field label={t("voices.voiceDe")}>
@@ -169,6 +226,7 @@ export function VoicesSection() {
         </Field>
         <p className="text-xs text-dim">{t("voices.deviceRestart")}</p>
       </Card>
+      <VoiceStudioCard />
       <div className="grid grid-cols-1 gap-5 2xl:grid-cols-2">
         <VoiceCard role="engineer" />
         <VoiceCard role="spotter" />

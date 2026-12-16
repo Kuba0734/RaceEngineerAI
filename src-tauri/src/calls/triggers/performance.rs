@@ -65,9 +65,11 @@ fn handling_lap(ctx: &mut Ctx, mem: &mut Memory) {
     // Report only when it shows on two laps in a row.
     if u >= 2 {
         mem.handling.laps_understeer = 0;
+        mem.handling_verdict = Some("understeer_entry");
         ctx.push(CallRequest::new("setup.handling").variant("understeer_entry"));
     } else if o >= 2 {
         mem.handling.laps_oversteer = 0;
+        mem.handling_verdict = Some("oversteer_exit");
         ctx.push(CallRequest::new("setup.handling").variant("oversteer_exit"));
     }
 }

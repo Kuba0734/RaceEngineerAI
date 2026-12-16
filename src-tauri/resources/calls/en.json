@@ -699,5 +699,153 @@
  "flag.debris": [
   "Debris flag, watch out for debris on track.",
   "Debris flag out, slippery surface ahead."
+ ],
+ "lap.sector_delta:loss": [
+  "{tenths} slower than your best in the {sector_word} sector.",
+  "You dropped {tenths} in the {sector_word} sector."
+ ],
+ "lap.sector_delta:gain": [
+  "{tenths} quicker than your best in the {sector_word} sector.",
+  "You found {tenths} in the {sector_word} sector."
+ ],
+ "lap.time": [
+  "Lap {laptime}.",
+  "{laptime}."
+ ],
+ "lap.time:slower": [
+  "{laptime}, {tenths} off your best.",
+  "Lap {laptime}, {tenths} down on your best."
+ ],
+ "lap.time:invalid": [
+  "{laptime}, but invalid.",
+  "Lap {laptime}, won't count."
+ ],
+ "race.pace:faster": [
+  "Your pace {pace}, {tenths} quicker than the cars around you.",
+  "You're {tenths} a lap faster than the group around you."
+ ],
+ "race.pace:slower": [
+  "Your pace {pace}, {tenths} slower than the cars around you.",
+  "The group around you is {tenths} a lap faster."
+ ],
+ "race.pace:equal": [
+  "Your pace {pace}, same as the cars around you.",
+  "Pace is fine, matching the group around you."
+ ],
+ "race.overtake:gained": {
+  "default": [
+   "Nice move, P{position} now.",
+   "Good job, P{position}."
+  ],
+  "motivating": [
+   "Brilliant! P{position}, keep it coming!"
+  ],
+  "british": [
+   "Neatly done. P{position}."
+  ]
+ },
+ "race.overtake:lost": [
+  "{car} is through, P{position} now.",
+  "Lost a place to {car}, P{position}."
+ ],
+ "race.halfway": [
+  "Halfway, you're P{position}.",
+  "Half distance done, P{position}."
+ ],
+ "traffic.lapped_ahead": [
+  "Backmarker ahead, {car}, {gap} seconds.",
+  "The {car} ahead is a lap down."
+ ],
+ "stint.briefing": [
+  "Out of the pits on {tyres}. Fuel for about {laps} laps.{plan_part}",
+  "New stint on {tyres}, fuel for around {laps} laps.{plan_part}"
+ ],
+ "stint.tyres:slicks": [
+  "slicks"
+ ],
+ "stint.tyres:wet": [
+  "wets"
+ ],
+ "stint.plan_part:finish": [
+  " That gets us to the flag."
+ ],
+ "stint.plan_part:lap": [
+  " Plan: box on lap {lap}."
+ ],
+ "stint.end:next_lap": [
+  "Box next lap, the fuel won't make the flag.",
+  "Pit next lap."
+ ],
+ "stint.end:this_lap": [
+  "Box, box, this lap.",
+  "In this lap, box, box."
+ ],
+ "session.recap": [
+  "Quick recap: {weekend_part}{last_part}",
+  "Before we go: {weekend_part}{last_part}"
+ ],
+ "session.recap_weekend": [
+  "{sessions} sessions so far this weekend, best lap {best}."
+ ],
+ "session.recap_last": [
+  " Last time here {days} days ago: {best}."
+ ],
+ "session.recap:first": [
+  "First time here with this car. We'll learn the track together."
+ ],
+ "crew.encourage": {
+  "default": [
+   "Strong pace right now, keep it up.",
+   "That looks really good, stay with it.",
+   "Clean laps, keep going."
+  ],
+  "motivating": [
+   "Really strong! Just like that, keep pushing!"
+  ],
+  "british": [
+   "Very tidy. Do carry on."
+  ]
+ },
+ "practice.run_debrief": [
+  "Run done. Best lap {best}.{sector_part}{corner_part}{setup_part}",
+  "Good, back in the box. Best of the run {best}.{sector_part}{corner_part}{setup_part}"
+ ],
+ "run.sector_part": [
+  " Most time is in the {sector_word} sector, {tenths}."
+ ],
+ "run.corner_part": [
+  " Biggest loss in turn {corner}."
+ ],
+ "run.setup_part:understeer": [
+  " Setup: we measured understeer on entry, try a softer front."
+ ],
+ "run.setup_part:oversteer": [
+  " Setup: we measured oversteer on exit, more rear grip or one step more TC."
+ ],
+ "quali.release:go": [
+  "Go now, that's time for the out-lap and one flying lap.",
+  "Off you go. Time for an out-lap and one lap."
+ ],
+ "quali.release:go_laps": [
+  "Go now, time for the out-lap and {laps} flying laps."
+ ],
+ "quali.release:hold": [
+  "Stay in for now, the track is still getting quicker.",
+  "Hold on, the grip is still coming."
+ ],
+ "quali.release:rain": [
+  "Rain is coming, go out now while it's dry.",
+  "Rain on the way, head out now."
+ ],
+ "quali.summary": [
+  "Quali done. P{position} with {best}{gap_part}.{sector_part}",
+  "That's qualifying: P{position}, {best}{gap_part}.{sector_part}"
+ ],
+ "quali.summary_sector": [
+  " Most is missing in the {sector_word} sector, {tenths}."
+ ],
+ "fuel.save_target:push": [
+  "Fuel's fine with margin, you can push.",
+  "Plenty of fuel on board, no saving, go for it."
  ]
 }

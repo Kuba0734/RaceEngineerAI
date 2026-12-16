@@ -199,6 +199,48 @@ pub fn fuel_history(c: &Connection, game: &str, track: &str, car: &str) -> AppRe
     }))
 }
 
+/// Earlier sessions with this car and track, for the recap at the start of a session.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SessionRecap {
+    /// No finished session with a lap here before.
+    pub first_time: bool,
+    /// Finished sessions of this weekend (last 4 days) and their best valid lap.
+    pub weekend_sessions: u32,
+    pub weekend_best_ms: Option<u32>,
+    /// The visit before this weekend: days ago and best valid lap.
+    pub last_days: Option<u32>,
+    pub last_best_ms: Option<u32>,
+}
+
+/// Days that count as "this weekend".
+const WEEKEND_S: i64 = 4 * 86_400;
+
+pub fn session_recap(c: &Connection, game: &str, track: &str, car: &str, now: i64) -> AppResult<SessionRecap> {
+    let mut st = c.prepare(
+        "SELECT s.started_at, (SELECT MIN(l.time_ms) FROM laps l WHERE l.session_id = s.id AND l.valid = 1 AND l.time_ms > 0)
+         FROM sessions s WHERE s.game = ?1 AND s.track = ?2 AND s.car = ?3 AND s.ended_at IS NOT NULL
+           AND EXISTS (SELECT 1 FROM laps l WHERE l.session_id = s.id)
+         ORDER BY s.started_at DESC LIMIT 50",
+    )?;
+    let rows: Vec<(i64, Option<u32>)> = st.query_map(params![game, track, car], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut r = SessionRecap { first_time: rows.is_empty(), ..Default::default() };
+    for (started, best) in &rows {
+        if now - started < WEEKEND_S {
+            r.weekend_sessions += 1;
+            r.weekend_best_ms = match (r.weekend_best_ms, best) {
+                (Some(a), Some(b)) => Some(a.min(*b)),
+                (a, b) => a.or(*b),
+            };
+        } else if r.last_days.is_none() {
+            // Best lap of that visit: every session within 4 days of the latest one before.
+            let visit_best = rows.iter().filter(|(t, _)| *t <= *started && started - t < WEEKEND_S).filter_map(|(_, b)| *b).min();
+            r.last_days = Some(((now - started) / 86_400) as u32);
+            r.last_best_ms = visit_best;
+        }
+    }
+    Ok(r)
+}
+
 pub fn session_laps(c: &Connection, session_id: i64) -> AppResult<Vec<LapRow>> {
     let mut st = c.prepare("SELECT lap, time_ms, s1_ms, s2_ms, s3_ms, valid, fuel_used, position, gap_ahead_s, gap_behind_s FROM laps WHERE session_id = ?1 ORDER BY lap")?;
     let rows = st.query_map([session_id], |r| {
@@ -267,6 +309,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn recap_of_this_weekend_and_the_visit_before() {
+        let c = open_memory().unwrap();
+        let day = 86_400;
+        let now = 100 * day;
+        assert!(session_recap(&c, "acc", "spa", "gt3", now).unwrap().first_time);
+        let add = |started: i64, best: u32| {
+            c.execute("INSERT INTO sessions (game, track, car, session_type, started_at, ended_at) VALUES ('acc','spa','gt3','practice',?1,?1)", [started]).unwrap();
+            let id = c.last_insert_rowid();
+            c.execute("INSERT INTO laps (session_id, lap, time_ms, valid) VALUES (?1, 1, ?2, 1)", params![id, best]).unwrap();
+        };
+        add(now - 40 * day, 139_000);
+        add(now - 41 * day, 138_500);
+        add(now - day, 138_200);
+        add(now - 3600, 137_900);
+        let r = session_recap(&c, "acc", "spa", "gt3", now).unwrap();
+        assert!(!r.first_time);
+        assert_eq!((r.weekend_sessions, r.weekend_best_ms), (2, Some(137_900)));
+        assert_eq!((r.last_days, r.last_best_ms), (Some(40), Some(138_500)));
+    }
+
+    #[test]
     fn fuel_history_uses_clean_laps_of_this_car_and_track() {
         let c = open_memory().unwrap();
         let lap = |i, t, f, valid| LapRow { lap: i, time_ms: t, sectors: [None; 3], valid, fuel_used: Some(f), position: None, gap_ahead_s: None, gap_behind_s: None };
@@ -322,6 +385,7 @@ pub enum DbJob {
     ListSessions { game: String, reply: crossbeam_channel::Sender<Vec<SessionRow>> },
     SessionLaps { session_id: i64, reply: crossbeam_channel::Sender<Vec<LapRow>> },
     FuelHistory { game: String, track: String, car: String, reply: crossbeam_channel::Sender<Option<crate::race::fuel_plan::FuelHistory>> },
+    Recap { game: String, track: String, car: String, reply: crossbeam_channel::Sender<SessionRecap> },
     DeleteSession { session_id: i64 },
     Prune { days: u32 },
 }
@@ -364,6 +428,9 @@ impl DbHandle {
                         let _ = reply.send(r);
                     }),
                     DbJob::FuelHistory { game, track, car, reply } => fuel_history(&conn, &game, &track, &car).map(|r| {
+                        let _ = reply.send(r);
+                    }),
+                    DbJob::Recap { game, track, car, reply } => session_recap(&conn, &game, &track, &car, now_s()).map(|r| {
                         let _ = reply.send(r);
                     }),
                     DbJob::SessionLaps { session_id, reply } => session_laps(&conn, session_id).map(|r| {

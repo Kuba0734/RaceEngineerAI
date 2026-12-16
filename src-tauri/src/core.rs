@@ -49,6 +49,8 @@ pub struct Core {
     pub voice: Arc<VoiceStatus>,
     pub voice_reload: crossbeam_channel::Sender<()>,
     pub groq: Groq,
+    /// Long-running Claude CLI process that answers the driver.
+    pub claude: crate::ai::claude::ClaudeCli,
     pub conversation: Mutex<Conversation>,
     pub games: Vec<GameDef>,
     pub status: RwLock<RuntimeStatus>,
@@ -110,6 +112,17 @@ impl Core {
         if let Some(e) = last {
             let _ = self.app.emit("radio", &e);
         }
+    }
+
+    /// The shared handle of this core (for work that outlives the caller).
+    pub fn arc(&self) -> Option<Arc<Core>> {
+        use tauri::Manager;
+        self.app.try_state::<Arc<Core>>().map(|s| s.inner().clone())
+    }
+
+    pub fn emit_variants_status(&self) {
+        let st = crate::ai::variants::status(&self.settings.read());
+        let _ = self.app.emit("variants-status", st);
     }
 
     pub fn emit_radio(&self, e: &RadioLogEntry) {

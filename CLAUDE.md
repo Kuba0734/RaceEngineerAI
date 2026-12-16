@@ -20,7 +20,7 @@ RaceEngineerAI ist eine Windows-Desktop-App, die wie eine echte Pit Crew über F
 | Audio I/O | `cpal` (Mikrofon + Ausgabe), eigener Mixer mit Prioritäts-Queue |
 | VAD, Codewort, TTS | `sherpa-onnx` (Rust-Bindings): Silero-VAD, Keyword-Spotting, Piper-VITS-Stimmen |
 | Spracherkennung | Groq Whisper API (`whisper-large-v3-turbo`, Modell in Settings wählbar) |
-| KI-Antworten | Groq Chat API (OpenAI-kompatibel), Modellliste live von `/openai/v1/models` laden |
+| KI-Antworten | Lokale **Claude-Code-CLI** (`claude -p`, Abo des Nutzers, Standard Haiku) als dauerhafter stream-json-Prozess; Renn-Werkzeuge über eigenen lokalen MCP-Server (127.0.0.1, Token). Außerdem schreibt Claude im Hintergrund Formulierungs-Varianten der Meldungen |
 | HTTP | `reqwest` (rustls), `tokio` |
 | Speicher | SQLite über `rusqlite` (Sessions, Runden, Referenzrunden) |
 | Settings | JSON in `%APPDATA%\RaceEngineerAI\settings.json`, versioniert + Migrationen |
@@ -57,7 +57,7 @@ RaceEngineerAI ist eine Windows-Desktop-App, die wie eine echte Pit Crew über F
 ### Kernregeln der Architektur
 1. **Spiel-Abstraktion:** Jedes Spiel implementiert `trait TelemetryProvider` und liefert ein spielunabhängiges `TelemetryFrame` + `SessionInfo` + `Vec<CarState>`. Die gesamte Logik darüber kennt kein einziges spielspezifisches Feld. Neue Spiele = neuer Provider, sonst nichts.
 2. **Spiele sind datengetrieben:** `src-tauri/resources/games.json` enthält pro Spiel: id, Name, Prozessnamen, Provider, Fähigkeiten (z. B. `hasNativeSpotter`, `hasWeatherForecast`), Setup-Hinweise. Die Spieleübersicht im UI wird daraus generiert.
-3. **Deterministisch rechnen, KI versteht:** Spotter, Box-Calls, Sprit, Abstände, Undercut, Regen und Kurvenvergleich werden **regelbasiert in Rust** berechnet. Die KI (Groq) versteht die Fragen und Befehle des Fahrers in jeder Formulierung und holt sich die Antworten über Werkzeuge aus dieser Logik; außerdem optional für natürlichere Formulierung nicht-zeitkritischer Meldungen und Zusammenfassungen. Fällt Groq aus, funktioniert alles außer dem freien Gespräch weiter.
+3. **Deterministisch rechnen, KI versteht:** Spotter, Box-Calls, Sprit, Abstände, Undercut, Regen und Kurvenvergleich werden **regelbasiert in Rust** berechnet. Die KI (Claude über die lokale CLI) versteht die Fragen und Befehle des Fahrers in jeder Formulierung und holt sich die Antworten über Werkzeuge aus dieser Logik; außerdem schreibt sie vorab Formulierungs-Varianten der Meldungen (nie Spotter). Fehlt Claude oder Groq (Spracherkennung), funktioniert alles außer dem freien Gespräch weiter.
 4. **Spotter ist heilig:** Spotter-Meldungen („Auto links“, „Auto rechts“, „Drei breit“, „Frei“) laufen nie über Netzwerk oder KI. Ihre Audio-Clips werden beim Start pro Stimme/Sprache vorgerendert und im RAM gecacht. Ziel-Latenz von Telemetrie-Ereignis bis Ton: **< 100 ms**.
 5. **Audio-Prioritäten:** `Spotter > Kritisch (Sprit/Schaden/Box jetzt) > Antwort auf Frage > Strategie > Info`. Höhere Priorität unterbricht oder senkt niedrigere ab (Ducking). Jede Meldungsart hat Cooldown und Ablaufzeit (veraltete Meldungen werden verworfen, nicht verspätet gesagt).
 6. **Echo-Schutz:** Während die Crew spricht, wird das Mikrofon für VAD/Codewort stummgeschaltet (Halbduplex), außer „Unterbrechen erlauben“ ist in den Settings an.
@@ -115,7 +115,7 @@ Ziel: Es soll sich anfühlen wie Funk mit einem echten Ingenieur, nicht wie ein 
 **Ablauf pro Funkspruch:**
 1. **Spracherkennung:** Groq Whisper mit `prompt`-Parameter, der Rennvokabular plus Namen aus der aktuellen Session (Strecke, Kurvennamen, Fahrzeuge, Fahrernamen, Startnummern) enthält, damit diese richtig erkannt werden.
 2. **Schneller Weg (optional):** Nur wenn der Satz mit **hoher Sicherheit** einer bekannten Frage entspricht (normalisiert, unscharfer Abgleich, Schwelle einstellbar), sofort deterministisch antworten – ohne Netzwerk. Im Zweifel **immer** zur KI, nie eine falsche feste Antwort geben. Abschaltbar („Immer KI benutzen“).
-3. **KI mit Werkzeugen (Standardweg):** Groq-Chat mit **Tool Calling** (OpenAI-kompatibel). Der Systemprompt enthält Persönlichkeit, Sprache, Einheiten und einen kompakten RaceState-Snapshot (Position, Abstände, Sprit, Reifen, Wetter, Restzeit, Flaggen, Strategie-Plan; < 2 KB). Für alles Weitere ruft die KI Werkzeuge auf, die in Rust die echten Daten liefern bzw. rechnen:
+3. **KI mit Werkzeugen (Standardweg):** Claude-Code-CLI als dauerhafter Prozess, Werkzeuge über den lokalen MCP-Server (`mcp__race__*`). Der Systemprompt enthält Persönlichkeit, Sprache und Einheiten; jede Fahrer-Nachricht bringt einen kompakten RaceState-Snapshot mit (Position, Abstände, Sprit, Reifen, Wetter, Restzeit, Flaggen, Strategie-Plan; < 2 KB). Für alles Weitere ruft die KI Werkzeuge auf, die in Rust die echten Daten liefern bzw. rechnen:
    - **Abfragen:** `get_standings`, `get_car` (nach Position, Startnummer oder Name; „der hinter mir“, „der Porsche“), `get_gaps`, `get_lap_history`, `get_sector_comparison`, `get_corner_analysis`, `get_fuel_strategy`, `simulate_pit_stop` (Runde, Liter, Reifen → Rauskomm-Position), `get_tyres`, `get_brakes`, `get_damage`, `get_weather`, `get_session_info`, `get_penalties`, `get_session_summary`.
    - **Aktionen** (für frei formulierte Befehle): `set_quiet`, `set_preset`, `add_recurring_call`, `add_reminder`, `set_strategy_plan`, `repeat_last`, `set_volume`, `toggle_call`, `set_pit_menu` (Spiele mit `hasPitControl`, z. B. iRacing).
    - Werkzeuge und ihre Beschreibungen werden aus einer Registry generiert; neue Fachlogik → neues Werkzeug.
@@ -163,7 +163,7 @@ RaceEngineerAI/
 │  │  ├─ race/             # state.rs, spotter.rs, gaps.rs, fuel.rs, pit.rs, lapcompare.rs, weather.rs
 │  │  ├─ calls/            # engine.rs (Prioritäten, Cooldowns), catalog.rs, templates.rs, triggers/ (flags, gaps, fuel, tyres, quali, …), commands.rs (Sprachbefehle, Erinnerungen, Plan)
 │  │  ├─ voice/            # capture.rs, vad.rs, wakeword.rs, ptt.rs, stt_groq.rs, fastpath.rs
-│  │  ├─ ai/               # groq.rs, prompts.rs, router.rs, tools/ (Registry + Abfrage-/Aktionswerkzeuge), memory.rs
+│  │  ├─ ai/               # groq.rs (Whisper), claude.rs (CLI), mcp.rs (Werkzeug-Server), variants.rs, prompts.rs, router.rs, tools.rs, memory.rs
 │  │  ├─ audio/            # tts.rs, mixer.rs, radio_fx.rs
 │  │  ├─ input/            # wheel.rs, hotkeys.rs
 │  │  ├─ storage/          # db.rs, migrations/, settings.rs, secrets.rs

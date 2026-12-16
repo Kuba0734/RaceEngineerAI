@@ -73,6 +73,7 @@ struct SessionDb {
     saved_reference_ms: Option<i32>,
     saved_pit_loss: Option<f32>,
     fuel_history: Option<crossbeam_channel::Receiver<Option<crate::race::fuel_plan::FuelHistory>>>,
+    recap: Option<crossbeam_channel::Receiver<crate::storage::db::SessionRecap>>,
 }
 
 fn session_summary_json(core: &Core) -> String {
@@ -110,7 +111,7 @@ fn run(core: Arc<Core>) {
     let mut spotter_calls = Vec::with_capacity(4);
     let mut mem = Memory::new();
     let mut deferred: Deferred = Vec::new();
-    let mut sdb = SessionDb { id: None, pending: None, reference: None, pit_loss: None, saved_reference_ms: None, saved_pit_loss: None, fuel_history: None };
+    let mut sdb = SessionDb { id: None, pending: None, reference: None, pit_loss: None, saved_reference_ms: None, saved_pit_loss: None, fuel_history: None, recap: None };
     let mut was_demo: Option<crate::core::DemoSource> = None;
     let mut overlay_idle_since: Option<Instant> = None;
     let mut recorder: Option<crate::replay::Recorder> = None;
@@ -454,6 +455,13 @@ fn handle_race_events(core: &Core, mem: &mut Memory, sdb: &mut SessionDb, deferr
                 end_session(core, sdb);
                 core.engine.lock().reset_session();
                 core.conversation.lock().clear();
+                // New session: Claude starts a fresh conversation, already running for the first question.
+                if let Some(c) = core.arc() {
+                    tauri::async_runtime::spawn(async move {
+                        c.claude.reset().await;
+                        crate::ai::router::warm(c).await;
+                    });
+                }
                 start_session(core, sdb);
             }
             RaceEvent::LapCompleted(rec) => {
@@ -569,8 +577,11 @@ fn start_session(core: &Core, sdb: &mut SessionDb) {
     core.db.send(DbJob::LoadReference { game: game.clone(), track: track.clone(), car, reply: tx });
     sdb.reference = Some(rx);
     let (tx, rx) = crossbeam_channel::bounded(1);
-    core.db.send(DbJob::FuelHistory { game: game.clone(), track: track.clone(), car: car_for_fuel, reply: tx });
+    core.db.send(DbJob::FuelHistory { game: game.clone(), track: track.clone(), car: car_for_fuel.clone(), reply: tx });
     sdb.fuel_history = Some(rx);
+    let (tx, rx) = crossbeam_channel::bounded(1);
+    core.db.send(DbJob::Recap { game: game.clone(), track: track.clone(), car: car_for_fuel, reply: tx });
+    sdb.recap = Some(rx);
     let (tx, rx) = crossbeam_channel::bounded(1);
     core.db.send(DbJob::LoadPitLoss { game, track, reply: tx });
     sdb.pit_loss = Some(rx);
@@ -620,6 +631,12 @@ fn poll_db_replies(core: &Core, sdb: &mut SessionDb) {
         if let Ok(r) = rx.try_recv() {
             sdb.fuel_history = None;
             core.state.lock().fuel_history = r;
+        }
+    }
+    if let Some(rx) = &sdb.recap {
+        if let Ok(r) = rx.try_recv() {
+            sdb.recap = None;
+            core.state.lock().recap = Some(r);
         }
     }
     if let Some(rx) = &sdb.pit_loss {

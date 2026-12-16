@@ -46,6 +46,11 @@ pub fn save_settings(core: CoreState, settings: Settings) -> AppResult<()> {
         core.tts.send(TtsJob::Reload);
         core.tts.send(TtsJob::RenderSpotter(core.engine.lock().spotter_phrases()));
     }
+    // Style, language or the wordings switch changed: use the matching stored wordings.
+    if old.language != settings.language || serde_json::to_string(&old.personality).ok() != serde_json::to_string(&settings.personality).ok() || serde_json::to_string(&old.claude).ok() != serde_json::to_string(&settings.claude).ok() {
+        crate::ai::variants::install(&settings);
+        core.emit_variants_status();
+    }
     let listen_changed = serde_json::to_string(&old.listening).ok() != serde_json::to_string(&settings.listening).ok();
     if listen_changed {
         let _ = core.voice_reload.try_send(());
@@ -311,6 +316,44 @@ pub fn start_demo(core: CoreState) {
 #[tauri::command]
 pub fn stop_demo(core: CoreState) {
     *core.demo.lock() = None;
+}
+
+/// Voice profiles of the local VoiceStudio server (for the voice selection).
+#[tauri::command]
+pub async fn voicestudio_profiles(url: String) -> AppResult<Vec<crate::audio::voicestudio::VsProfile>> {
+    crate::audio::voicestudio::profiles(&url).await.map_err(|e| AppError::Invalid(e.to_string()))
+}
+
+/// Where the Claude CLI was found (None = not installed or path wrong).
+#[derive(serde::Serialize, ts_rs::TS)]
+#[ts(export)]
+pub struct ClaudeInfo {
+    pub path: Option<String>,
+    /// Reachable for the race tools (local MCP server is up).
+    pub tools_ready: bool,
+}
+
+#[tauri::command]
+pub fn claude_info(core: CoreState) -> ClaudeInfo {
+    let path = crate::ai::claude::find_exe(&core.settings.read().claude.path).map(|p| p.display().to_string());
+    ClaudeInfo { path, tools_ready: crate::ai::mcp::endpoint().is_some() }
+}
+
+#[tauri::command]
+pub fn variants_status(core: CoreState) -> crate::ai::variants::VariantStatus {
+    crate::ai::variants::status(&core.settings.read())
+}
+
+/// Lets Claude write all call wordings anew (runs in the background).
+#[tauri::command]
+pub fn regenerate_variants(core: CoreState) {
+    let c = core.inner().clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = crate::ai::variants::generate(c).await {
+            tracing::warn!("call wordings: {e}");
+        }
+    });
+    core.emit_variants_status();
 }
 
 /// Test mode: what the game delivers right now.

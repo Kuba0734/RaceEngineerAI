@@ -9,4 +9,9 @@ export type CallDef = { id: string, group: string, priority: Priority, cooldownS
 /**
  * Spoken fast and energetic (start lights, green flag).
  */
-excited: boolean, };
+excited: boolean, 
+/**
+ * Coaching module the call belongs to (switched as a whole in the settings). None = always
+ * on with its group (spotter, answers to the driver, radio check).
+ */
+module?: string, };

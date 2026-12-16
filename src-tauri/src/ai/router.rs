@@ -6,8 +6,9 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use super::groq::{GroqError, SentenceSplitter};
-use super::{prompts, tools};
+use super::claude::{self, ChatConfig, ClaudeError};
+use super::groq::SentenceSplitter;
+use super::{mcp, prompts, tools};
 use crate::calls::engine::CallRequest;
 use crate::core::Core;
 use crate::storage::secrets;
@@ -70,32 +71,12 @@ pub async fn handle_text(core: Arc<Core>, text: String) {
         tracing::info!("ignored short utterance: {text}");
         return;
     }
-    // 3. AI with tools.
-    let Some(key) = secrets::get_api_key() else {
-        if !try_fast_path(&core, &text, 0.7) {
-            core.say(CallRequest::new("crew.ai_unavailable"));
-        }
-        return;
-    };
+    // 3. Claude with the race tools.
     if core.ai_busy.swap(true, Ordering::SeqCst) {
         tracing::info!("AI busy, dropping: {text}");
         return;
     }
-    let mut result = run_ai(core.clone(), &key, text.clone()).await;
-    // Malformed tool call from the model (e.g. null for an optional parameter): retry once.
-    if let Err(GroqError::Api(msg)) = &result {
-        if msg.contains("tool_use_failed") {
-            tracing::warn!("tool call rejected, retrying once");
-            result = run_ai(core.clone(), &key, text.clone()).await;
-        }
-    }
-    // Model gone or not available for this key: pick one from the live list and retry once.
-    if let Err(GroqError::ModelNotFound(msg)) = &result {
-        tracing::warn!("model not available ({msg}), choosing another one");
-        if ensure_models(&core, &key).await {
-            result = run_ai(core.clone(), &key, text.clone()).await;
-        }
-    }
+    let result = run_ai(core.clone(), text.clone()).await;
     core.ai_busy.store(false, Ordering::SeqCst);
     if let Err(e) = result {
         tracing::warn!("ai: {e}");
@@ -133,7 +114,7 @@ fn try_fast_path(core: &Arc<Core>, text: &str, threshold: f32) -> bool {
     }
 }
 
-/// Loads the live model list and replaces unavailable STT/LLM models. Returns true if usable.
+/// Loads the live model list and replaces an unavailable speech recognition model.
 pub async fn ensure_models(core: &Arc<Core>, key: &str) -> bool {
     let models = match core.groq.models(key).await {
         Ok(m) => m,
@@ -142,18 +123,10 @@ pub async fn ensure_models(core: &Arc<Core>, key: &str) -> bool {
             return false;
         }
     };
-    let (llm, stt) = {
-        let s = core.settings.read();
-        (super::groq::pick_llm(&models, &s.groq.llm_model), super::groq::pick_stt(&models, &s.groq.stt_model))
-    };
+    let stt = super::groq::pick_stt(&models, &core.settings.read().groq.stt_model);
     let mut changed = false;
     {
         let mut s = core.settings.write();
-        if let Some(l) = llm.as_ref().filter(|l| **l != s.groq.llm_model) {
-            tracing::info!("LLM model: {} -> {l}", s.groq.llm_model);
-            s.groq.llm_model = l.clone();
-            changed = true;
-        }
         if let Some(t) = stt.as_ref().filter(|t| **t != s.groq.stt_model) {
             tracing::info!("STT model: {} -> {t}", s.groq.stt_model);
             s.groq.stt_model = t.clone();
@@ -163,7 +136,7 @@ pub async fn ensure_models(core: &Arc<Core>, key: &str) -> bool {
     if changed {
         core.save_settings();
     }
-    llm.is_some()
+    stt.is_some()
 }
 
 /// Marks the request as finished on every exit path so the filler never fires afterwards.
@@ -175,17 +148,36 @@ impl Drop for Done {
     }
 }
 
-async fn run_ai(core: Arc<Core>, key: &str, text: String) -> Result<(), GroqError> {
-    let settings = core.settings.read().clone();
-    let conv = settings.conversation.clone();
-    let system = {
+/// How the Claude process for answers is started (None: CLI not found or MCP server not up).
+pub fn chat_config(core: &Core) -> Result<ChatConfig, ClaudeError> {
+    let s = core.settings.read();
+    let exe = claude::find_exe(&s.claude.path).ok_or(ClaudeError::NotFound)?;
+    Ok(ChatConfig { exe, model: s.claude.model.clone(), system: prompts::system_prompt(&s), mcp_config: mcp::endpoint().map(mcp::cli_config), cwd: crate::storage::paths::claude_dir() })
+}
+
+/// Starts the Claude process ahead of the first question (session start).
+pub async fn warm(core: Arc<Core>) {
+    match chat_config(&core) {
+        Ok(cfg) => {
+            if let Err(e) = core.claude.warm(&cfg).await {
+                tracing::warn!("claude: {e}");
+            }
+        }
+        Err(e) => tracing::info!("claude: {e}"),
+    }
+}
+
+async fn run_ai(core: Arc<Core>, text: String) -> Result<(), ClaudeError> {
+    let cfg = chat_config(&core)?;
+    let (conv, timeout) = {
+        let s = core.settings.read();
+        (s.conversation.clone(), Duration::from_secs_f32(s.claude.timeout_s.clamp(5.0, 120.0)))
+    };
+    let message = {
         let st = core.state.lock();
         let e = core.engine.lock();
-        prompts::system_prompt(&settings, &st, &e.crew)
+        prompts::user_message(&st, &e.crew, &text)
     };
-    let mut messages = vec![json!({ "role": "system", "content": system })];
-    messages.extend(core.conversation.lock().messages());
-    messages.push(json!({ "role": "user", "content": text }));
 
     // "Moment…" filler if nothing was said after ~1.2 s.
     let spoken = Arc::new(AtomicBool::new(false));
@@ -202,52 +194,23 @@ async fn run_ai(core: Arc<Core>, key: &str, text: String) -> Result<(), GroqErro
     }
     let sentences = Arc::new(AtomicU32::new(0));
     let max_sentences = conv.max_sentences.max(1);
-    let mut full_answer = String::new();
-    let rounds = conv.max_tool_rounds.clamp(1, 5);
-    for round in 0..=rounds {
-        let mut body = json!({
-            "model": settings.groq.llm_model,
-            "messages": messages,
-            "temperature": 0.3,
-            "max_completion_tokens": 300,
-        });
-        if round < rounds {
-            body["tools"] = tools::openai_tools();
-            body["tool_choice"] = json!("auto");
+    let splitter = Arc::new(parking_lot::Mutex::new(SentenceSplitter::default()));
+    let (c, sp, sc, spl) = (core.clone(), spoken.clone(), sentences.clone(), splitter.clone());
+    let mut on_text = move |t: &str| {
+        let done = spl.lock().push(t);
+        for s in done {
+            speak_sentence(&c, &sp, &sc, max_sentences, s);
         }
-        super::groq::model_extras(&settings.groq.llm_model, &mut body);
-        let splitter = Arc::new(parking_lot::Mutex::new(SentenceSplitter::default()));
-        let (c, sp, sc, spl) = (core.clone(), spoken.clone(), sentences.clone(), splitter.clone());
-        let mut on_text = move |t: &str| {
-            let done = spl.lock().push(t);
-            for s in done {
-                speak_sentence(&c, &sp, &sc, max_sentences, s);
-            }
-        };
-        let turn = core.groq.chat_stream(key, body, &mut on_text).await?;
-        if turn.tool_calls.is_empty() {
-            let rest = splitter.lock().finish();
-            if let Some(rest) = rest {
-                speak_sentence(&core, &spoken, &sentences, max_sentences, rest);
-            }
-            full_answer = turn.content.clone();
-            break;
-        }
-        // Execute tools, append results, next round.
-        let calls: Vec<Value> = turn
-            .tool_calls
-            .iter()
-            .map(|c| json!({ "id": c.id, "type": "function", "function": { "name": c.name, "arguments": if c.arguments.is_empty() { "{}".to_string() } else { c.arguments.clone() } } }))
-            .collect();
-        messages.push(json!({ "role": "assistant", "content": if turn.content.is_empty() { Value::Null } else { json!(turn.content) }, "tool_calls": calls }));
-        for c in &turn.tool_calls {
-            let result = execute_tool(&core, &c.name, &c.arguments);
-            tracing::debug!("tool {} → {}", c.name, result);
-            messages.push(json!({ "role": "tool", "tool_call_id": c.id, "content": result.to_string() }));
-        }
+    };
+    // The process keeps the conversation; it starts fresh after the remembered number of turns.
+    let max_turns = conv.memory_turns.max(1) + 1;
+    let answer = core.claude.ask(&cfg, &message, timeout, max_turns, &mut on_text).await?;
+    let rest = splitter.lock().finish();
+    if let Some(rest) = rest {
+        speak_sentence(&core, &spoken, &sentences, max_sentences, rest);
     }
     spoken.store(true, Ordering::SeqCst);
-    core.conversation.lock().push(text, full_answer, conv.memory_turns as usize);
+    core.conversation.lock().push(text, answer, conv.memory_turns as usize);
     Ok(())
 }
 

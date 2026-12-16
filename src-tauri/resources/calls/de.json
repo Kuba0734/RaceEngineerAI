@@ -703,5 +703,153 @@
  "flag.debris": [
   "Debris-Flagge, Trümmer oder Öl auf der Strecke, vorsichtig.",
   "Achtung, Debris-Flagge, rutschige Stelle voraus."
+ ],
+ "lap.sector_delta:loss": [
+  "Im {sector_word} Sektor {tenths} langsamer als deine Beste.",
+  "{tenths} verloren im {sector_word} Sektor."
+ ],
+ "lap.sector_delta:gain": [
+  "Im {sector_word} Sektor {tenths} schneller als deine Beste.",
+  "{tenths} gewonnen im {sector_word} Sektor."
+ ],
+ "lap.time": [
+  "Runde {laptime}.",
+  "{laptime}."
+ ],
+ "lap.time:slower": [
+  "{laptime}, {tenths} hinter deiner Besten.",
+  "Runde {laptime}, {tenths} auf die Beste."
+ ],
+ "lap.time:invalid": [
+  "{laptime}, aber ungültig.",
+  "Runde {laptime}, wird nicht gewertet."
+ ],
+ "race.pace:faster": [
+  "Dein Tempo {pace}, {tenths} schneller als die Autos um dich.",
+  "Du bist {tenths} pro Runde schneller als die Gruppe um dich."
+ ],
+ "race.pace:slower": [
+  "Dein Tempo {pace}, {tenths} langsamer als die Autos um dich.",
+  "Die Gruppe um dich ist {tenths} pro Runde schneller."
+ ],
+ "race.pace:equal": [
+  "Dein Tempo {pace}, genauso schnell wie die Autos um dich.",
+  "Tempo passt, gleich schnell wie die Gruppe um dich."
+ ],
+ "race.overtake:gained": {
+  "default": [
+   "Sauber vorbei, jetzt P{position}.",
+   "Gut gemacht, P{position}."
+  ],
+  "motivating": [
+   "Stark! P{position}, weiter so!"
+  ],
+  "british": [
+   "Ordentlich erledigt. P{position}."
+  ]
+ },
+ "race.overtake:lost": [
+  "{car} ist vorbei, jetzt P{position}.",
+  "Platz verloren an {car}, P{position}."
+ ],
+ "race.halfway": [
+  "Halbzeit, du liegst auf P{position}.",
+  "Halbe Distanz geschafft, P{position}."
+ ],
+ "traffic.lapped_ahead": [
+  "Überrundeter vor dir, {car}, {gap} Sekunden.",
+  "Der {car} vor dir ist eine Runde zurück."
+ ],
+ "stint.briefing": [
+  "Raus aus der Box auf {tyres}. Sprit für etwa {laps} Runden.{plan_part}",
+  "Neuer Stint auf {tyres}, Sprit für rund {laps} Runden.{plan_part}"
+ ],
+ "stint.tyres:slicks": [
+  "Slicks"
+ ],
+ "stint.tyres:wet": [
+  "Regenreifen"
+ ],
+ "stint.plan_part:finish": [
+  " Das reicht bis ins Ziel."
+ ],
+ "stint.plan_part:lap": [
+  " Plan: Box in Runde {lap}."
+ ],
+ "stint.end:next_lap": [
+  "Box nächste Runde, der Sprit reicht nicht bis ins Ziel.",
+  "Nächste Runde an die Box."
+ ],
+ "stint.end:this_lap": [
+  "Box, box, diese Runde.",
+  "Diese Runde rein, box, box."
+ ],
+ "session.recap": [
+  "Kurzer Rückblick: {weekend_part}{last_part}",
+  "Zum Start: {weekend_part}{last_part}"
+ ],
+ "session.recap_weekend": [
+  "Dieses Wochenende bisher {sessions} Sessions, Bestzeit {best}."
+ ],
+ "session.recap_last": [
+  " Letztes Mal hier vor {days} Tagen: {best}."
+ ],
+ "session.recap:first": [
+  "Erstes Mal mit diesem Auto hier. Wir lernen die Strecke zusammen."
+ ],
+ "crew.encourage": {
+  "default": [
+   "Starkes Tempo gerade, genau so weiter.",
+   "Das sieht richtig gut aus, bleib dran.",
+   "Saubere Runden, weiter so."
+  ],
+  "motivating": [
+   "Richtig stark! Genau so, weiter Druck machen!"
+  ],
+  "british": [
+   "Sehr ordentlich. Machen Sie einfach weiter so."
+  ]
+ },
+ "practice.run_debrief": [
+  "Run vorbei. Beste Runde {best}.{sector_part}{corner_part}{setup_part}",
+  "Gut, wieder in der Box. Bestzeit im Run {best}.{sector_part}{corner_part}{setup_part}"
+ ],
+ "run.sector_part": [
+  " Am meisten Zeit liegt im {sector_word} Sektor, {tenths}."
+ ],
+ "run.corner_part": [
+  " Größter Verlust in Kurve {corner}."
+ ],
+ "run.setup_part:understeer": [
+  " Setup: Untersteuern beim Einlenken gemessen, vorne etwas weicher probieren."
+ ],
+ "run.setup_part:oversteer": [
+  " Setup: Übersteuern am Ausgang gemessen, hinten mehr Grip oder TC eine Stufe hoch."
+ ],
+ "quali.release:go": [
+  "Jetzt rausfahren, das reicht für die Outlap und eine schnelle Runde.",
+  "Los geht's, raus. Zeit für Outlap und eine Runde."
+ ],
+ "quali.release:go_laps": [
+  "Jetzt rausfahren, Zeit für die Outlap und {laps} schnelle Runden."
+ ],
+ "quali.release:hold": [
+  "Bleib noch drin, die Strecke wird noch schneller.",
+  "Noch warten, der Grip baut sich noch auf."
+ ],
+ "quali.release:rain": [
+  "Regen ist angesagt, jetzt raus solange es trocken ist.",
+  "Es kommt Regen, fahr jetzt raus."
+ ],
+ "quali.summary": [
+  "Quali vorbei. P{position} mit {best}{gap_part}.{sector_part}",
+  "Das war's im Qualifying: P{position}, {best}{gap_part}.{sector_part}"
+ ],
+ "quali.summary_sector": [
+  " Am meisten fehlt im {sector_word} Sektor, {tenths}."
+ ],
+ "fuel.save_target:push": [
+  "Sprit reicht mit Reserve, du kannst voll fahren.",
+  "Genug Sprit an Bord, kein Sparen nötig, gib Gas."
  ]
 }

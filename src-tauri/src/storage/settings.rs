@@ -62,6 +62,53 @@ pub struct Settings {
     pub car_classes: BTreeMap<String, ClassTargets>,
     #[serde(default)]
     pub remote: RemoteSettings,
+    /// Optional voice source: a VoiceStudio server on this PC (cloned voices).
+    #[serde(default)]
+    pub voicestudio: VoiceStudioSettings,
+    pub claude: ClaudeSettings,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export)]
+pub struct VoiceStudioSettings {
+    pub enabled: bool,
+    /// Address of the local server (only 127.0.0.1 / localhost are used).
+    pub url: String,
+    /// Longest wait for one sentence (s); after that the Piper voice speaks instead.
+    pub timeout_s: f32,
+    /// Keep rendered sentences, so repeated calls ("Box, box") come at once.
+    pub cache: bool,
+}
+
+impl Default for VoiceStudioSettings {
+    fn default() -> Self {
+        Self { enabled: false, url: "http://127.0.0.1:3900".into(), timeout_s: 8.0, cache: true }
+    }
+}
+
+/// The local Claude Code CLI answers the driver's questions and writes the wordings of the
+/// engineer's calls. Speech recognition stays with Groq Whisper.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[serde(default)]
+#[ts(export)]
+pub struct ClaudeSettings {
+    /// Path to claude.exe; empty = find it automatically.
+    pub path: String,
+    /// Model alias for the CLI: haiku (fastest answers), sonnet, opus.
+    pub model: String,
+    /// Claude writes extra wordings for the engineer's calls, so they are never the same.
+    pub text_variants: bool,
+    /// Extra wordings per call.
+    pub variants_per_call: u32,
+    /// Longest wait for an answer (s).
+    pub timeout_s: f32,
+}
+
+impl Default for ClaudeSettings {
+    fn default() -> Self {
+        Self { path: String::new(), model: "haiku".into(), text_variants: true, variants_per_call: 4, timeout_s: 20.0 }
+    }
 }
 
 /// Dashboard for a phone or second screen in the local network (no cloud).
@@ -178,6 +225,8 @@ impl Default for Settings {
             profiles: BTreeMap::new(),
             car_classes: BTreeMap::new(),
             remote: RemoteSettings::default(),
+            voicestudio: VoiceStudioSettings::default(),
+            claude: ClaudeSettings::default(),
         }
     }
 }
@@ -803,11 +852,13 @@ pub struct CallSettings {
     pub preset: String,
     pub overrides: BTreeMap<String, CallOverride>,
     pub custom_presets: BTreeMap<String, CustomPreset>,
+    /// Coaching modules switched off/on as a whole (missing = on).
+    pub modules: BTreeMap<String, bool>,
 }
 
 impl Default for CallSettings {
     fn default() -> Self {
-        Self { preset: "full".into(), overrides: BTreeMap::new(), custom_presets: BTreeMap::new() }
+        Self { preset: "full".into(), overrides: BTreeMap::new(), custom_presets: BTreeMap::new(), modules: BTreeMap::new() }
     }
 }
 

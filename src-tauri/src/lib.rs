@@ -93,6 +93,7 @@ pub fn run() {
                 voice: voice_status.clone(),
                 voice_reload: voice_reload_tx,
                 groq: ai::groq::Groq::new(),
+                claude: ai::claude::ClaudeCli::new(),
                 conversation: Mutex::new(ai::memory::Conversation::default()),
                 games: games::registry::load(),
                 status: RwLock::new(core::RuntimeStatus::default()),
@@ -148,6 +149,8 @@ pub fn run() {
                 });
             }
             remote::start(core.clone());
+            ai::mcp::start(core.clone());
+            ai::variants::start(core.clone());
             runtime::start(core);
             Ok(())
         })
@@ -196,6 +199,10 @@ pub fn run() {
             commands::reset_overlay_layout,
             commands::copy_overlay_layout,
             commands::get_datacheck,
+            commands::voicestudio_profiles,
+            commands::claude_info,
+            commands::variants_status,
+            commands::regenerate_variants,
             commands::set_recording,
             commands::check_recording,
             commands::replay_files,

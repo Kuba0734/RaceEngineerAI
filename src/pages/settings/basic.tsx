@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, type AudioDevices, type KeyStatus, type KeyTest } from "@/lib/ipc";
+import { api, on, type AudioDevices, type ClaudeInfo, type KeyStatus, type KeyTest, type VariantStatus } from "@/lib/ipc";
 import { useApp } from "@/stores/app";
 import { useExpert } from "./expert";
 import { useLive } from "@/hooks/useLive";
@@ -142,10 +142,10 @@ export function AiSection() {
     setTest(await api.apiKeyTest());
     setBusy(false);
   };
-  const llms = (test?.models ?? []).filter((m) => m.kind === "llm");
   const stts = (test?.models ?? []).filter((m) => m.kind === "stt");
   return (
     <>
+      <ClaudeCard />
       <Card title={t("settings.ai.key")}>
         <p className="mb-3 text-sm text-dim">{t("settings.ai.keyHint")}</p>
         <div className="flex gap-2">
@@ -175,15 +175,66 @@ export function AiSection() {
             <TextInput value={s.groq.stt_model} onChange={(v) => up((x) => ({ ...x, groq: { ...x.groq, stt_model: v } }))} className="w-64" />
           )}
         </Field>
-        <Field label={t("settings.ai.llm")} hint={t("settings.ai.llmHint")}>
-          {llms.length > 0 ? (
-            <Select value={s.groq.llm_model} onChange={(v) => up((x) => ({ ...x, groq: { ...x.groq, llm_model: v } }))} options={llms.map((m) => ({ value: m.id, label: `${m.id}${m.context_window ? ` · ${Math.round(m.context_window / 1000)}k` : ""}` }))} />
-          ) : (
-            <TextInput value={s.groq.llm_model} onChange={(v) => up((x) => ({ ...x, groq: { ...x.groq, llm_model: v } }))} className="w-64" />
-          )}
-        </Field>
       </Card>
     </>
+  );
+}
+
+const CLAUDE_MODELS = ["haiku", "sonnet", "opus"] as const;
+
+/** The local Claude Code CLI: answers the driver and writes the engineer's wordings. */
+function ClaudeCard() {
+  const { t, i18n } = useTranslation();
+  const [s, up] = useSettings();
+  const [info, setInfo] = useState<ClaudeInfo | null>(null);
+  const [vs, setVs] = useState<VariantStatus | null>(null);
+  const [asked, setAsked] = useState(false);
+  useEffect(() => {
+    void api.claudeInfo().then(setInfo);
+  }, [s.claude.path]);
+  useEffect(() => {
+    void api.variantsStatus().then(setVs);
+    const off = on<VariantStatus>("variants-status", setVs);
+    return () => void off.then((f) => f());
+  }, []);
+  const c = s.claude;
+  const set = (fn: (x: typeof c) => typeof c) => up((x) => ({ ...x, claude: fn(x.claude) }));
+  const model = (CLAUDE_MODELS as readonly string[]).includes(c.model) ? c.model : "haiku";
+  const date = vs?.created_at ? new Date(vs.created_at * 1000).toLocaleDateString(i18n.language) : null;
+  return (
+    <Card title={t("settings.claude.title")}>
+      <p className="mb-3 text-sm text-dim">{t("settings.claude.hint")}</p>
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
+        {info?.path ? <Badge tone="ok">{t("settings.claude.found")}</Badge> : <Badge tone="warn">{t("settings.claude.notFound")}</Badge>}
+        {info?.path && <span className="num truncate text-xs text-dim">{info.path}</span>}
+      </div>
+      <Field label={t("settings.claude.model")} hint={t("settings.claude.modelHint")}>
+        <Segmented value={model} onChange={(v) => set((x) => ({ ...x, model: v }))} options={CLAUDE_MODELS.map((m) => ({ value: m, label: t(`settings.claude.model_${m}`) }))} />
+      </Field>
+      <Field label={t("settings.claude.testTitle")} hint={t("settings.claude.testHint")}>
+        <Button
+          disabled={!info?.path || asked}
+          onClick={() => {
+            setAsked(true);
+            void api.ask(t("settings.claude.testQuestion")).finally(() => setTimeout(() => setAsked(false), 4000));
+          }}
+        >
+          {asked ? t("common.wait") : t("settings.claude.test")}
+        </Button>
+      </Field>
+      <Toggle checked={c.text_variants} onChange={(v) => set((x) => ({ ...x, text_variants: v }))} label={t("settings.claude.variants")} hint={t("settings.claude.variantsHint")} />
+      {c.text_variants && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/40 pt-2.5 text-sm">
+          <span className="text-dim">
+            {vs?.running ? t("settings.claude.variantsRunning") : vs && vs.count > 0 ? t("settings.claude.variantsCount", { count: vs.count, date: date ?? "–" }) : t("settings.claude.variantsNone")}
+          </span>
+          <Button small disabled={!info?.path || vs?.running} onClick={() => void api.regenerateVariants()}>{t("settings.claude.regenerate")}</Button>
+        </div>
+      )}
+      <Field label={t("settings.claude.path")} hint={t("settings.claude.pathHint")}>
+        <TextInput value={c.path} onChange={(v) => set((x) => ({ ...x, path: v }))} placeholder={t("settings.claude.pathAuto")} className="w-72" />
+      </Field>
+    </Card>
   );
 }
 

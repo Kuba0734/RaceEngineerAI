@@ -2,6 +2,7 @@
 import type { AppSettings } from "./AppSettings";
 import type { CallSettings } from "./CallSettings";
 import type { ClassTargets } from "./ClassTargets";
+import type { ClaudeSettings } from "./ClaudeSettings";
 import type { ConversationSettings } from "./ConversationSettings";
 import type { GameProfile } from "./GameProfile";
 import type { GameSettings } from "./GameSettings";
@@ -19,6 +20,7 @@ import type { StrategySettings } from "./StrategySettings";
 import type { UnitSettings } from "./UnitSettings";
 import type { VoiceCommandSettings } from "./VoiceCommandSettings";
 import type { VoiceSettings } from "./VoiceSettings";
+import type { VoiceStudioSettings } from "./VoiceStudioSettings";
 
 export type Settings = { version: number, language: Language, groq: GroqSettings, listening: ListeningSettings, voices: VoiceSettings, spotter: SpotterSettings, conversation: ConversationSettings, commands: VoiceCommandSettings, personality: PersonalitySettings, units: UnitSettings, strategy: StrategySettings, session_start: SessionStartSettings, calls: CallSettings, overlay: OverlaySettings, input: InputSettings, storage: StorageSettings, app: AppSettings, games: { [key in string]: GameSettings }, 
 /**
@@ -32,4 +34,8 @@ profiles: { [key in string]: GameProfile },
 /**
  * Own target windows per car class (replace the defaults of `cars.json`).
  */
-car_classes: { [key in string]: ClassTargets }, remote: RemoteSettings, };
+car_classes: { [key in string]: ClassTargets }, remote: RemoteSettings, 
+/**
+ * Optional voice source: a VoiceStudio server on this PC (cloned voices).
+ */
+voicestudio: VoiceStudioSettings, claude: ClaudeSettings, };
